@@ -1,0 +1,8 @@
+﻿这里只做意桥。
+
+启动：双击“启动意桥.cmd”。
+改界面：看 frontend/。
+接模型：看 backend/agent.py 与 .env.example。
+详细说明：看 README.md。
+
+当前是可运行的 Web 前端与本地 Agent 服务；手机执行器和正式移动端打包还未接入。

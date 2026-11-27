@@ -1,0 +1,13 @@
+{
+  "name": "yiqiao",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yiqiao unified multimodal interaction app",
+  "scripts": {
+    "test": "node --test tests/core.test.mjs",
+    "test:ui": "node tests/ui.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

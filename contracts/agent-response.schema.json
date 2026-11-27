@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Yiqiao clarification agent response",
+  "oneOf": [
+    {"type":"object","required":["kind","question","options"],"properties":{"kind":{"const":"question"},"question":{"type":"string","minLength":1,"maxLength":300},"options":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"string","minLength":1,"maxLength":100}}},"additionalProperties":false},
+    {"type":"object","required":["kind","summary","tool","text"],"properties":{"kind":{"const":"plan"},"summary":{"type":"string","minLength":1,"maxLength":500},"tool":{"enum":["speak","reminder","mobile"]},"text":{"type":"string","minLength":1,"maxLength":1000},"delaySeconds":{"type":"integer","minimum":1,"maximum":86400}},"additionalProperties":false}
+  ]
+}
