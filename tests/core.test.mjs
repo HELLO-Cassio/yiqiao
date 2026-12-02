@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { tree, validateReply, confirmedPlan, binaryEye, solveRidge, predictGaze } from '../frontend/core.mjs';
+import { tree, validateReply, confirmedPlan, agentMessages, binaryEye, solveRidge, predictGaze } from '../frontend/core.mjs';
+
+test('model context stays within the server limits and retains the latest correction',()=>{
+  const history=Array.from({length:30},(_,i)=>({role:i%2?'assistant':'user',content:String(i).padEnd(2000,'x')}));
+  history.push({role:'user',content:'改成5秒后提醒我休息'});
+  const messages=agentMessages(history);
+  assert.ok(messages.length<=24);
+  assert.ok(messages.reduce((n,m)=>n+m.content.length,0)<=16000);
+  assert.equal(messages.at(-1).content,'改成5秒后提醒我休息');
+  assert.equal(history.length,31);
+});
 
 test('local clarification tree has exactly two choices and reaches a confirmed plan',()=>{
   let current=tree.root;

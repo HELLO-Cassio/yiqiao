@@ -26,8 +26,16 @@
 
 ## 配置真实模型
 复制 `.env.example` 为 `.env`，填写 `YIQIAO_AGENT_API_KEY`、`YIQIAO_AGENT_BASE_URL` 和 `YIQIAO_AGENT_MODEL`，重启服务。
-接口需要支持本项目使用的 `/chat/completions` 与 JSON 输出格式。不要把 `.env` 或密钥放进前端。
-没有密钥时使用本地固定需求树，页面明确标注本地演示；填入密钥也不等于服务已经连接成功，需实际对话验证。
+真实配置仅填写在已被 Git 忽略的 `.env` 中，`.env.example` 保持空白模板。
+三项配置默认全部留空，未填完整时使用本地固定需求树，页面明确标注本地演示。
+`YIQIAO_AGENT_BASE_URL` 填服务商的 API 基础地址（如需 `/v1` 则包含它），不要填写完整的 `/chat/completions` 地址；后端会自动追加该路径。
+接口需要支持本项目使用的 `/chat/completions` 与 `response_format: json_object`。不要把 `.env` 或密钥放进前端。
+填齐配置只表示可以尝试连接，需实际对话验证；收到有效模型响应后，页面才显示“模型代理 · 已响应”。
+
+Agent 复用现有两个接口：`GET /api/agent/config` 检查配置是否完整，`POST /api/agent/turn` 接收 `messages` 和可选的 `currentTurn`（当前问题或待确认计划）。后端将当前页面内容与最新回应一起交给模型，校验后只返回二选一问题或待确认计划。返回计划不会自动执行，仍由用户在页面确认后触发本机朗读或页面内提醒；手机执行器尚未接入。
+模型调用集中在 `backend/agent.py` 的 `call_model`，以后更换服务商或接入其他模型协议可从这里适配。模型调用失败时保留当前需求，不会静默切换成本地演示。
+失败后仍通过二选一提供“重试理解 / 修改需求”，支持说“重试”；重试复用同一份输入，不重复添加对话。密钥、限流、网络、超时和无效回复分别显示可操作的提示，不返回服务商原始错误或密钥。
+每个新需求使用独立的模型上下文，本次对话记录仍可查看。发送模型的历史限制在最近 24 条、16000 字符以内。关闭“朗读问题和选项”不会关闭用户确认的“替我说话”任务。
 
 ## 当前功能状态
 - 圆形摄像头预览、输入方式独立开关、文字/选项输入、多轮确认、返回与暂停已接入。
@@ -38,4 +46,6 @@
 ## 测试
 后端：`python -m unittest discover -s tests -p "test_*.py"`
 核心逻辑：`node --test tests/core.test.mjs`
-界面：先 `npm install`，再 `npm run test:ui`。Windows 默认使用已安装的 Edge；其他环境可设置 BROWSER_PATH 或安装 Playwright Chromium。测试使用假模型和模拟设备，不调用付费模型。
+界面：先 `npm install`，再 `npm run test:ui`。Windows 默认使用已安装的 Edge；其他环境可设置 BROWSER_PATH 或安装 Playwright Chromium。普通测试使用假模型和模拟设备，即使本机已有真实配置，也不调用付费模型。
+
+真实模型联调（显式运行，会产生 API 用量）：配置 `.env` 后执行 `npm run test:live`。它通过真实页面验证二选一澄清、修改提醒、确认后触发、下一需求隔离、朗读任务与手机能力边界，结果和截图保存在 `.test-output/live/`。测试只发送虚构需求；朗读引擎使用模拟实现，不开启摄像头或麦克风，不能代替真实设备验收。

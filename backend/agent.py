@@ -2,11 +2,16 @@
 
 import json
 import os
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 
 SYSTEM = """你是意桥的需求澄清代理，面向所有人。接收用户原话及二选一历史。
 不要根据输入方式推断疾病。每次只澄清一件事，给出且仅给出两个互斥且容易理解的选项。
 开放需求不明确时先问大范围，再逐步缩小；不得擅自增加联系人、金额、时间或需求细节。
+信息已经明确时直接给出待确认计划，不必重复分类。用户补充或否定时，以最新表达修正当前问题或计划。
+修改计划却未说明改法时，先询问需要修改哪一项，不得原样返回被否定的计划。
+提醒必须明确提醒内容和延迟时间；缺少其中任一项时先澄清，不得自行假设。
 只输出 JSON，不要 Markdown。需要澄清时：
 {"kind":"question","question":"问题","options":["选项一","选项二"]}
 仅当用户的意图及必要参数明确时返回待确认计划（客户端还会另行确认，不能自动执行）：
@@ -19,7 +24,28 @@ delaySeconds 必须为 1..86400 的整数，时间必须来自用户或已确认
 
 
 def available():
-    return bool(os.environ.get('YIQIAO_AGENT_API_KEY', '').strip())
+    key, base, model = model_settings()
+    try:
+        url = urlsplit(base)
+        return bool(key and model and url.scheme in {'http', 'https'} and url.hostname
+                    and not url.username and not url.password and not url.query and not url.fragment)
+    except ValueError:
+        return False
+
+
+def model_settings():
+    # Intentionally blank until a provider is configured locally.
+    return tuple(os.environ.get(name, '').strip() for name in (
+        'YIQIAO_AGENT_API_KEY', 'YIQIAO_AGENT_BASE_URL', 'YIQIAO_AGENT_MODEL'))
+
+
+class AgentError(Exception):
+    """Safe public error code; provider bodies and credentials are never included."""
+
+    def __init__(self, code, status=502):
+        super().__init__(code)
+        self.code = code
+        self.status = status
 
 
 def validate_reply(reply):
@@ -62,19 +88,58 @@ def clarify(payload):
         clean.append({'role': message['role'], 'content': content})
     if sum(len(message['content']) for message in clean) > 16000:
         raise ValueError('Conversation too long')
-    base = os.environ.get('YIQIAO_AGENT_BASE_URL', 'https://api.deepseek.com/v1').rstrip('/')
+    # Corrections and free-text answers must refer to what is actually on screen.
+    # Keep this as conversation data, never as a client-supplied system message.
+    if payload.get('currentTurn') is not None:
+        current = validate_reply(payload['currentTurn'])
+        context = {'role': 'assistant', 'content': json.dumps(current, ensure_ascii=False)}
+        clean.insert(len(clean) - 1 if clean[-1]['role'] == 'user' else len(clean), context)
+    reply = call_model(clean)
+    try:
+        return validate_reply(reply)
+    except ValueError:
+        raise AgentError('invalid_agent_response') from None
+
+
+def call_model(messages):
+    """Provider adapter: configure an API base URL, model and key in .env."""
+    key, base, model = model_settings()
     data = json.dumps({
-        'model': os.environ.get('YIQIAO_AGENT_MODEL', 'deepseek-chat'),
-        'messages': [{'role': 'system', 'content': SYSTEM}, *clean],
+        'model': model,
+        'messages': [{'role': 'system', 'content': SYSTEM}, *messages],
         'response_format': {'type': 'json_object'}, 'temperature': 0.2,
+        'max_tokens': 2048,
     }).encode('utf-8')
-    request = Request(base + '/chat/completions', data=data, headers={
+    request = Request(base.rstrip('/') + '/chat/completions', data=data, headers={
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + os.environ['YIQIAO_AGENT_API_KEY'],
+        'Authorization': 'Bearer ' + key,
     })
-    with urlopen(request, timeout=20) as response:
-        body = response.read(100_001)
+    try:
+        with urlopen(request, timeout=20) as response:
+            body = response.read(100_001)
+    except HTTPError as error:
+        code, status = {
+            401: ('agent_auth_failed', 502), 403: ('agent_auth_failed', 502),
+            402: ('agent_balance_required', 502), 404: ('agent_model_not_found', 502),
+            429: ('agent_rate_limited', 429),
+        }.get(error.code, ('agent_unavailable', 502))
+        error.close()
+        raise AgentError(code, status) from None
+    except TimeoutError:
+        raise AgentError('agent_timeout', 504) from None
+    except URLError as error:
+        code = 'agent_timeout' if isinstance(error.reason, TimeoutError) else 'agent_network_error'
+        raise AgentError(code, 504 if code == 'agent_timeout' else 502) from None
     if len(body) > 100_000:
-        raise ValueError('Response too large')
-    decoded = json.loads(body)
-    return validate_reply(json.loads(decoded['choices'][0]['message']['content']))
+        raise AgentError('invalid_agent_response')
+    try:
+        decoded = json.loads(body)
+        choice = decoded['choices'][0]
+        if choice.get('finish_reason') == 'length':
+            raise AgentError('agent_response_truncated')
+        content = choice['message']['content']
+        if not isinstance(content, str):
+            raise ValueError('Missing model text')
+        return json.loads(content)
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        raise AgentError('invalid_agent_response') from None

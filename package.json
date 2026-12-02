@@ -5,7 +5,8 @@
   "description": "Yiqiao unified multimodal interaction app",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
-    "test:ui": "node tests/ui.test.cjs"
+    "test:ui": "node tests/ui.test.cjs",
+    "test:live": "node tests/live-ui.test.cjs --run-live"
   },
   "devDependencies": {
     "playwright": "1.62.1"
