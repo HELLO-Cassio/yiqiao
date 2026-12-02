@@ -60,8 +60,10 @@ class AgentHandler(SimpleHTTPRequestHandler):
                 self.json_response(503, {'error': 'agent_not_configured'})
                 return
             self.json_response(200, agent.clarify(payload))
+        except agent.AgentError as error:
+            self.json_response(error.status, {'error': error.code})
         except (ValueError, KeyError, TypeError):
-            self.json_response(422, {'error': 'invalid_agent_payload_or_response'})
+            self.json_response(422, {'error': 'invalid_agent_payload'})
         except Exception:
             # Never return provider bodies, credentials or user content in diagnostics.
             self.json_response(502, {'error': 'agent_unavailable'})

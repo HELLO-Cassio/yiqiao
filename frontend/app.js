@@ -1,4 +1,4 @@
-import { tree, inferLocal, validateReply, confirmedPlan, binaryEye, solveRidge, predictGaze } from './core.mjs';
+import { tree, inferLocal, validateReply, confirmedPlan, agentMessages, binaryEye, solveRidge, predictGaze } from './core.mjs';
 
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let turn=tree.root,node='root',version=0,history=[],backups=[],busy=false,paused=false,remote=false,active=false,stream=null,controller=null,faceStop=null,recognition=null;
@@ -6,6 +6,8 @@ let lastInput=-Infinity,selectedScan=0,scanTimer=null,voiceRestart=null,eyeState
 let calibration=null,calibrationTimer=null,reminders=new Map(),executed=new Set();
 let longClosureSince=null;
 let interacted=false,audioStream=null,micVersion=0,cameraPending=false,micPending=false;
+let agentResponded=false;
+let taskStart=0,requestFailed=false,pendingPayload=null;
 function reveal(){const first=!interacted||$('#choiceSheet').hidden;interacted=true;document.body.classList.add('has-dialog');$('#choiceSheet').hidden=false;if(first)requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'}));}
 function syncMedia(){
  const camera=!!stream?.getVideoTracks().some(t=>t.readyState==='live');
@@ -23,8 +25,8 @@ function syncMedia(){
 function resumeTouch(){paused=false;document.body.classList.remove('paused-session');syncMedia();startScan();}
 
 const notice=message=>{$('#notice').textContent=message;};
-function speak(text){
-  if(!$('#readAloud').checked||!window.speechSynthesis)return false;
+function speak(text,force=false){
+  if((!force&&!$('#readAloud').checked)||!window.speechSynthesis)return false;
   speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=.88;
   utterance.onend=()=>{speakingUntil=performance.now()+500;};
   utterance.onerror=event=>{speakingUntil=performance.now()+500;if(!['canceled','interrupted'].includes(event.error))notice('朗读不可用；文字与其他输入仍可使用。');};
@@ -33,43 +35,67 @@ function speak(text){
 function render(){
  eyeState={};eyeReadyAt=performance.now()+1800;faceState={key:null,since:0,spent:false};faceArmed=false;gazeNeedsExit=true;gazeHold={index:null,since:0};
  document.body.classList.toggle('busy',busy);
- const result=turn.kind==='result',plan=turn.kind==='plan';
- const question=result?'这次需求的结果':plan?'是这个意思吗？':turn.question;
- const options=result?['表达另一个需求','查看本页提醒']:plan?['确认，开始执行','还需要修改']:turn.options;
- $('#sheetStage').textContent=busy?'正在理解，请稍等…':paused?'已暂停，需求已保留':result?'执行反馈':plan?'执行前确认':'一起确认一下';
+ const result=!requestFailed&&turn.kind==='result',plan=!requestFailed&&turn.kind==='plan';
+ const question=requestFailed?'刚才没有完成，要再试一次吗？':result?'这次需求的结果':plan?'是这个意思吗？':turn.question;
+ const options=requestFailed?['重试理解','修改需求']:result?['表达另一个需求','查看本页提醒']:plan?['确认，开始执行','还需要修改']:turn.options;
+ $('#sheetStage').textContent=busy?'正在理解，请稍等…':paused?'已暂停，需求已保留':requestFailed?'需要再试一次':result?'执行反馈':plan?'执行前确认':'一起确认一下';
  $('#dialog').innerHTML=`<h2 tabindex="-1">${esc(question)}</h2>${plan?`<div class="result-card"><p>${esc(turn.summary)}</p><small>${turn.tool==='mobile'?'手机执行器尚未接入，本次只保留任务，不会实际操作手机。':turn.tool==='reminder'?'提醒仅在此页面保持开启期间有效。':'确认后将通过本机语音朗读。'}</small></div>`:result?`<div class="result-card"><p>${esc(turn.message)}</p></div>`:''}<div class="binary-options" role="group" aria-label="本轮两个选项">${options.map((label,i)=>`<button id="option${i}" class="option" data-choice="${i}" ${busy||paused?'disabled':''}><span class="number" aria-hidden="true">${i+1}</span><span>${esc(label)}</span></button>`).join('')}</div><span id="inputSource">${busy?'你可以继续编辑文字，待本轮返回后发送。':'可轻触、说“选一 / 选二”，或使用已设置的眼部交互。'}</span>`;
  $('#history').innerHTML=history.map(e=>`<li><strong>${e.role==='user'?'你':'意桥'}：</strong>${esc(e.content)}</li>`).join('');
  $('#undo').disabled=busy||paused||!backups.length||result;
- $('#sendText').disabled=busy||paused;$('#neither').disabled=busy||paused;$('#repeat').disabled=busy||paused;
- $('#agentStatus').textContent=remote?'模型已配置 · 待实际响应验证':'本地演示 · 模型未连接';
+ $('#sendText').disabled=busy||paused;$('#neither').disabled=busy||paused||requestFailed;$('#repeat').disabled=busy||paused;
+ $('#agentStatus').textContent=remote?(agentResponded?'模型代理 · 已响应':'模型已配置 · 待实际响应验证'):'本地演示 · 模型未连接';
  $('#localAgent').hidden=!remote;
  selectedScan=0;highlightScan();
  if(interacted&&!paused&&!result&&!busy&&!$('#choiceSheet').hidden)speak(`${question}。${plan?turn.summary+'。':''}选项一，${options[0]}。选项二，${options[1]}。`);
 }
-function snapshot(){return {turn:structuredClone(turn),node,history:structuredClone(history)};}
-function update(next){turn=next;version++;render();}
+function snapshot(){return {turn:structuredClone(turn),node,history:structuredClone(history),taskStart};}
+function update(next){turn=next;requestFailed=false;pendingPayload=null;version++;render();}
+function beginTask(){taskStart=history.length;backups=[];pendingPayload=null;requestFailed=false;lastInput=-Infinity;}
 function highlightScan(){
   for(let i=0;i<2;i++)$(`#option${i}`)?.classList.toggle('scanning',!!scanTimer&&selectedScan===i);
 }
 function startScan(){clearInterval(scanTimer);scanTimer=null;if($('#scan').checked&&!paused){scanTimer=setInterval(()=>{if(!busy){selectedScan=1-selectedScan;highlightScan();}},3500);}highlightScan();}
-async function askModel(){
-  const current=version;requestController?.abort();requestController=new AbortController();
-  const timeout=setTimeout(()=>requestController?.abort(),25000);busy=true;render();
+const agentErrors={
+  agent_not_configured:'模型配置尚未完整，请填写本地配置并重启服务。',
+  agent_auth_failed:'模型密钥或访问权限无效，请检查配置后重启服务。',
+  agent_balance_required:'模型账户余额不足，请检查服务商账户。',
+  agent_model_not_found:'模型名称或接口地址不可用，请检查配置。',
+  agent_rate_limited:'模型请求较多，请稍等片刻再重试。',
+  agent_timeout:'模型响应超时，可以重试或修改需求。',
+  agent_network_error:'暂时无法连接模型，请检查网络后重试。',
+  agent_response_truncated:'模型回复未完整返回，可以缩短需求后重试。',
+  invalid_agent_response:'模型暂未返回有效结果，可以重试理解。',
+  invalid_agent_payload:'当前需求无法提交，请返回上一步或重新表达。',
+};
+async function askModel(retry=false){
+  if(busy||paused||!remote)return;
+  const payload=retry&&pendingPayload?pendingPayload:{messages:agentMessages(history.slice(taskStart))};
+  if(!retry&&(turn.kind==='question'||turn.kind==='plan'))payload.currentTurn=validateReply(turn);
+  pendingPayload=payload;
+  const current=version;requestController?.abort();const controller=new AbortController();requestController=controller;
+  const timeout=setTimeout(()=>controller.abort(),25000);busy=true;requestFailed=false;notice('');render();
   try{
-    const response=await fetch('/api/agent/turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history.slice(-24)}),signal:requestController.signal});
-    if(!response.ok)throw new Error('model');
-    const reply=validateReply(await response.json());
+    const response=await fetch('/api/agent/turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});
+    const body=await response.json();
+    if(!response.ok){const error=new Error('model');error.code=body?.error;throw error;}
+    let reply;
+    try{reply=validateReply(body);}catch{const error=new Error('model');error.code='invalid_agent_response';throw error;}
     if(version!==current||paused)return;
-    busy=false;update(reply);$('#agentStatus').textContent='模型代理 · 已响应';
-  }catch{if(version===current&&!paused){busy=false;render();notice('模型暂未返回有效结果，需求与对话已保留。可重试输入，或明确改用本地演示代理。');}}
+    history.push({role:'assistant',content:reply.kind==='question'?reply.question+'（'+reply.options.join(' / ')+'）':reply.summary+'（等待确认）'});
+    busy=false;agentResponded=true;update(reply);
+  }catch(error){if(version===current&&!paused){busy=false;requestFailed=true;version++;render();notice((error.name==='AbortError'?agentErrors.agent_timeout:agentErrors[error.code]||'模型连接暂不可用，请稍后重试。')+' 原话和对话仍保留，尚未执行任务。');}}
   finally{clearTimeout(timeout);if(version===current){busy=false;}}
 }
 async function choose(index,source,expected=version){
   const now=performance.now();if(!interacted||$('#choiceSheet').hidden||![0,1].includes(index)||busy||paused||expected!==version||now-lastInput<800)return;
   lastInput=now;$('#inputSource').textContent=`本次回应：${source}`;
+  if(requestFailed){
+    if(index===0){await askModel(true);return;}
+    requestFailed=false;pendingPayload=null;node='root';update(tree.root);notice('可以补充或修改刚才的需求。');$('#requestText').focus();return;
+  }
   if(turn.kind==='result'){
     if(index===1){notice(reminders.size?`本页有 ${reminders.size} 个待触发提醒；说“取消提醒”或输入该指令可清空。`:'本页没有待触发提醒。');return;}
-    backups=[];node='root';update(tree.root);return;
+    beginTask();node='root';update(tree.root);return;
   }
   const current=turn;backups.push(snapshot());
   if(current.kind==='plan'){
@@ -77,7 +103,7 @@ async function choose(index,source,expected=version){
     const approved=confirmedPlan({...current,version},index,version), id=version;
     if(executed.has(id))return;executed.add(id);busy=true;
     let message;
-    if(approved.tool==='speak')message=speak(approved.text)?'已提交本机朗读。是否听到声音取决于设备音量与语音引擎。':'未能启动朗读：设备不支持或朗读设置已关闭。';
+    if(approved.tool==='speak')message=speak(approved.text,true)?'已提交本机朗读。是否听到声音取决于设备音量与语音引擎。':'未能启动朗读：设备不支持语音合成。';
     if(approved.tool==='reminder'){
       const timer=setTimeout(()=>{reminders.delete(id);notice(`提醒：${approved.text}`);speak(approved.text);},approved.delaySeconds*1000);reminders.set(id,timer);
       message=`已建立本页提醒：${approved.delaySeconds} 秒后“${approved.text}”。请保持页面开启；暂停会话不会取消已确认的提醒，可用“取消提醒”清空。`;
@@ -86,21 +112,25 @@ async function choose(index,source,expected=version){
     busy=false;history.push({role:'assistant',content:message});
     update({kind:'result',message});return;
   }
-  history.push({role:'assistant',content:current.question+'（'+current.options.join(' / ')+'）'},{role:'user',content:current.options[index]});
+  const content=current.question+'（'+current.options.join(' / ')+'）';
+  if(history.at(-1)?.role!=='assistant'||history.at(-1)?.content!==content)history.push({role:'assistant',content});
+  history.push({role:'user',content:current.options[index]});
   if(remote){await askModel();return;}
   node=current.next[index];update(tree[node]);
 }
-function undo(){if(busy||paused)return;const old=backups.pop();if(!old)return;turn=old.turn;node=old.node;history=old.history;version++;render();notice('已退回上一步；没有执行新的动作。');}
+function undo(){if(busy||paused)return;const old=backups.pop();if(!old)return;node=old.node;history=old.history;taskStart=old.taskStart;update(old.turn);notice('已退回上一步；没有执行新的动作。');}
 async function submit(text,source){
   text=text.trim();if(!text||text.length>2000)return;
   if(/^(暂停|停止)[。！!\s]*$/.test(text)){pause();return;}
   if(/^取消提醒[。！!\s]*$/.test(text)){for(const timer of reminders.values())clearTimeout(timer);reminders.clear();notice('已取消本页全部提醒。');return;}
   if(/^(返回|不对|上一步)[。！!\s]*$/.test(text)){undo();return;}
   if(paused||busy){notice(paused?'会话已暂停，请先点击右上角恢复。':'正在处理上一条，你的文字仍保留。');return;}
+  if(/^重试[。！!\s]*$/.test(text)&&requestFailed){await askModel(true);return;}
   reveal();
   if(/^(一|第一个|选一|选项一|1)[。！!\s]*$/.test(text)){await choose(0,source);return;}
   if(/^(二|第二个|选二|选项二|2)[。！!\s]*$/.test(text)){await choose(1,source);return;}
   if(/^校准眼动[。！!\s]*$/.test(text)){beginCalibration();return;}
+  if(turn.kind==='result'){beginTask();node='root';turn=tree.root;}
   backups.push(snapshot());history.push({role:'user',content:text});
   if(remote)await askModel();else{node=inferLocal(text);update(tree[node]);notice('本地演示代理仅支持预置需求；开放需求理解需连接模型。原话已保留。');}
 }
@@ -119,7 +149,9 @@ function stopMic(){
 }
 function stopMedia(){stopCamera();stopMic();}
 function pause(){
+ const interrupted=busy&&remote;
  paused=true;version++;busy=false;requestController?.abort();stopMedia();clearInterval(scanTimer);scanTimer=null;window.speechSynthesis?.cancel();
+ if(interrupted)requestFailed=true;
  document.body.classList.add('paused-session');render();syncMedia();notice('已暂停并关闭音视频，当前需求和文字保留。点击右上角可恢复。');
 }
 function startRecognition(generation){
@@ -265,7 +297,7 @@ $('#keyboardToggle').onclick=()=>{$('#requestText').focus();};
 $('#showChoices').onclick=()=>{if(paused)resumeTouch();reveal();render();};
 $('#hideChoices').onclick=()=>{$('#choiceSheet').hidden=true;document.body.classList.remove('has-dialog');window.speechSynthesis?.cancel();$('#showChoices').focus();};
 $('#undo').onclick=undo;
-$('#repeat').onclick=()=>speak($('#dialog h2').textContent+'。'+[...document.querySelectorAll('.option')].map(x=>x.textContent).join('。'));
+$('#repeat').onclick=()=>speak($('#dialog h2').textContent+'。'+[...document.querySelectorAll('.option')].map(x=>x.textContent).join('。'),true);
 $('#neither').onclick=()=>{if(busy||paused)return;backups.push(snapshot());history.push({role:'user',content:'这些选项都不符合，请重新澄清。'});if(remote)askModel();else{node='root';update(tree.root);notice('已回到需求入口。可以选择新方向，也可以补充一句话。');}};
 $('#sessionToggle').onclick=()=>startMedia();
 $('#pauseSession').onclick=()=>{if(paused){resumeTouch();render();notice('已恢复当前需求，音视频可分别重新开启。');}else pause();};
@@ -295,7 +327,7 @@ $('#eyeMode').onchange=async()=>{
 };
 $('#faceMode').onchange=()=>{faceState={key:null,since:0,spent:false};faceArmed=false;if($('#faceMode').value==='on'&&stream)startDetector();};
 $('#contrast').onchange=()=>document.documentElement.classList.toggle('high-contrast',$('#contrast').checked);
-$('#localAgent').onclick=()=>{requestController?.abort();version++;busy=false;remote=false;node='root';reveal();update(tree.root);$('#settingsDialog').close();notice('已切换本地固定需求树，对话记录仍保留。');};
+$('#localAgent').onclick=()=>{requestController?.abort();version++;busy=false;remote=false;beginTask();node='root';reveal();update(tree.root);$('#settingsDialog').close();notice('已切换本地固定需求树，对话记录仍保留。');};
 $('#readAloud').onchange=()=>{if(!$('#readAloud').checked)window.speechSynthesis?.cancel();};
 for(const modal of document.querySelectorAll('dialog'))modal.addEventListener('close',()=>{eyeState={};eyeReadyAt=performance.now()+1800;faceArmed=false;});
 document.addEventListener('keydown',event=>{

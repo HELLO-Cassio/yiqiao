@@ -34,6 +34,17 @@ export function confirmedPlan(turn, selected, version) {
   return validateReply(turn);
 }
 
+export function agentMessages(history) {
+  const messages=[];
+  let size=0;
+  for(let i=history.length-1;i>=0&&messages.length<24;i--){
+    const message=history[i];
+    if(size+message.content.length>16000)break;
+    messages.unshift({...message});size+=message.content.length;
+  }
+  return messages;
+}
+
 // Each turn must be deliberately armed. Simply reading with open eyes cannot select.
 export function binaryEye(state, eyes, now, version) {
   if (state.version !== version || eyes === 'lost') return {version,phase:'prepare',since:null,eye:null,pick:null};
