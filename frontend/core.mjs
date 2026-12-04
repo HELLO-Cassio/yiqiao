@@ -64,7 +64,12 @@ export function binaryEye(state, eyes, now, version) {
 
 export function solveRidge(samples, axis) {
   if (samples.length < 15) throw new Error('校准样本不足');
-  const n = samples[0].features.length;
+  // 特征长度可能不一致（视线模型加载前后帧混入），取多数长度并过滤，防止越界污染矩阵
+  const tally = new Map();
+  for (const s of samples) tally.set(s.features.length, (tally.get(s.features.length) ?? 0) + 1);
+  const n = [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  samples = samples.filter(s => s.features.length === n);
+  if (samples.length < 15) throw new Error('校准样本不足');
   const matrix = Array.from({length:n},(_,i)=>Array.from({length:n+1},(_,j)=>j===n ? samples.reduce((s,r)=>s+r.features[i]*r.target[axis],0) : samples.reduce((s,r)=>s+r.features[i]*r.features[j],0)+(i===j ? .00001 : 0)));
   for (let i=0;i<n;i++) {
     let pivot=i;for(let j=i+1;j<n;j++) if(Math.abs(matrix[j][i])>Math.abs(matrix[pivot][i])) pivot=j;
@@ -76,7 +81,7 @@ export function solveRidge(samples, axis) {
   return matrix.map(row=>row[n]);
 }
 export function predictGaze(model, features) {
-  if (!model || !features?.every(Number.isFinite)) return null;
+  if (!model || !features?.every(Number.isFinite) || model.x.length > features.length) return null;
   const x=model.x.reduce((s,w,i)=>s+w*features[i],0), y=model.y.reduce((s,w,i)=>s+w*features[i],0);
   return Number.isFinite(x)&&Number.isFinite(y) ? {x,y} : null;
 }
