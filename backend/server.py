@@ -16,6 +16,7 @@ class AgentHandler(SimpleHTTPRequestHandler):
         **SimpleHTTPRequestHandler.extensions_map,
         '.js': 'text/javascript',
         '.mjs': 'text/javascript',
+        '.onnx': 'application/octet-stream',
     }
 
     def end_headers(self):

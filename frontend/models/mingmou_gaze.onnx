@@ -1,0 +1,899 @@
+
+pytorch
+2.15.0+cpu:¿ï
+˜
+	eye_image
+conv.weight
+conv.weight_biasgetitemnode_Conv_127"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ J¡
+	namespace“: __main__.PTGazeResNetPreact/stage1: torch.nn.modules.container.Sequential/stage1.block1: __main__.PTGazeResNetPreact.BasicBlock/stage1.block1.bn1: torch.nn.modules.batchnorm.BatchNorm2d/_native_batch_norm_legit_no_training: aten._native_batch_norm_legit_no_training.defaultJV
+!pkg.onnxscript.rewriter.rule_name1FuseBatchNormIntoConv, RemoveOptionalBiasFromConvJô
+pkg.torch.onnx.class_hierarchyÑ['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.batchnorm.BatchNorm2d', 'aten._native_batch_norm_legit_no_training.default']JÌ
+pkg.torch.onnx.fx_node±%_native_batch_norm_legit_no_training : [num_users=1] = call_function[target=torch.ops.aten._native_batch_norm_legit_no_training.default](args = (%conv2d, %p_stage1_block1_bn1_weight, %p_stage1_block1_bn1_bias, %b_stage1_block1_bn1_running_mean, %b_stage1_block1_bn1_running_var, 0.1, 1e-05), kwargs = {})Jz
+pkg.torch.onnx.name_scopes\['', 'stage1', 'stage1.block1', 'stage1.block1.bn1', '_native_batch_norm_legit_no_training']Jš
+pkg.torch.onnx.stack_traceûFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 97, in forward
+    x = torch.relu(self.bn1(x))
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\batchnorm.py", line 210, in forward
+    return F.batch_norm(
+à
+getitemrelu	node_relu"ReluJ§
+	namespace™: __main__.PTGazeResNetPreact/stage1: torch.nn.modules.container.Sequential/stage1.block1: __main__.PTGazeResNetPreact.BasicBlock/relu: aten.relu.defaultJª
+pkg.torch.onnx.class_hierarchy‡['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.relu.default']J„
+pkg.torch.onnx.fx_nodej%relu : [num_users=2] = call_function[target=torch.ops.aten.relu.default](args = (%getitem,), kwargs = {})JE
+pkg.torch.onnx.name_scopes'['', 'stage1', 'stage1.block1', 'relu']J˜
+pkg.torch.onnx.stack_traceùFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 97, in forward
+    x = torch.relu(self.bn1(x))
+»
+relu
+stage1.block1.conv1.weight
+stage1.block1.conv1.weight_bias	getitem_3node_Conv_129"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ J£
+	namespace•: __main__.PTGazeResNetPreact/stage1: torch.nn.modules.container.Sequential/stage1.block1: __main__.PTGazeResNetPreact.BasicBlock/stage1.block1.bn2: torch.nn.modules.batchnorm.BatchNorm2d/_native_batch_norm_legit_no_training_1: aten._native_batch_norm_legit_no_training.defaultJV
+!pkg.onnxscript.rewriter.rule_name1FuseBatchNormIntoConv, RemoveOptionalBiasFromConvJô
+pkg.torch.onnx.class_hierarchyÑ['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.batchnorm.BatchNorm2d', 'aten._native_batch_norm_legit_no_training.default']JĞ
+pkg.torch.onnx.fx_nodeµ%_native_batch_norm_legit_no_training_1 : [num_users=1] = call_function[target=torch.ops.aten._native_batch_norm_legit_no_training.default](args = (%conv2d_1, %p_stage1_block1_bn2_weight, %p_stage1_block1_bn2_bias, %b_stage1_block1_bn2_running_mean, %b_stage1_block1_bn2_running_var, 0.1, 1e-05), kwargs = {})J|
+pkg.torch.onnx.name_scopes^['', 'stage1', 'stage1.block1', 'stage1.block1.bn2', '_native_batch_norm_legit_no_training_1']Jš
+pkg.torch.onnx.stack_traceûFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 99, in forward
+    y = torch.relu(self.bn2(y))
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\batchnorm.py", line 210, in forward
+    return F.batch_norm(
+î
+	getitem_3relu_1node_relu_1"ReluJ©
+	namespace›: __main__.PTGazeResNetPreact/stage1: torch.nn.modules.container.Sequential/stage1.block1: __main__.PTGazeResNetPreact.BasicBlock/relu_1: aten.relu.defaultJª
+pkg.torch.onnx.class_hierarchy‡['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.relu.default']Jˆ
+pkg.torch.onnx.fx_noden%relu_1 : [num_users=1] = call_function[target=torch.ops.aten.relu.default](args = (%getitem_3,), kwargs = {})JG
+pkg.torch.onnx.name_scopes)['', 'stage1', 'stage1.block1', 'relu_1']J˜
+pkg.torch.onnx.stack_traceùFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 99, in forward
+    y = torch.relu(self.bn2(y))
+€
+relu_1
+stage1.block1.conv2.weightconv2d_2node_Conv_130"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ Jß
+	namespaceÑ: __main__.PTGazeResNetPreact/stage1: torch.nn.modules.container.Sequential/stage1.block1: __main__.PTGazeResNetPreact.BasicBlock/stage1.block1.conv2: torch.nn.modules.conv.Conv2d/conv2d_2: aten.conv2d.defaultJ?
+!pkg.onnxscript.rewriter.rule_nameRemoveOptionalBiasFromConvJÌ
+pkg.torch.onnx.class_hierarchy©['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J¾
+pkg.torch.onnx.fx_node£%conv2d_2 : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%relu_1, %p_stage1_block1_conv2_weight, None, [1, 1], [1, 1]), kwargs = {})J`
+pkg.torch.onnx.name_scopesB['', 'stage1', 'stage1.block1', 'stage1.block1.conv2', 'conv2d_2']J°
+pkg.torch.onnx.stack_trace‘File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 100, in forward
+    y = self.conv2(y)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+ì
+conv2d_2
+reluadd_10node_add_10"AddJ§
+	namespace™: __main__.PTGazeResNetPreact/stage1: torch.nn.modules.container.Sequential/stage1.block1: __main__.PTGazeResNetPreact.BasicBlock/add_10: aten.add.TensorJ¨
+pkg.torch.onnx.class_hierarchy…['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.add.Tensor']J‹
+pkg.torch.onnx.fx_nodeq%add_10 : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%conv2d_2, %relu), kwargs = {})JG
+pkg.torch.onnx.name_scopes)['', 'stage1', 'stage1.block1', 'add_10']J“
+pkg.torch.onnx.stack_traceôFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 101, in forward
+    y += self.shortcut(x)
+ø
+add_10
+stage2.block1.bn1.weight
+stage2.block1.bn1.bias
+stage2.block1.bn1.running_mean
+stage2.block1.bn1.running_var	getitem_6.node__native_batch_norm_legit_no_training_2__0"BatchNormalization*
+epsilon¬Å'7 *
+momentumfff? J£
+	namespace•: __main__.PTGazeResNetPreact/stage2: torch.nn.modules.container.Sequential/stage2.block1: __main__.PTGazeResNetPreact.BasicBlock/stage2.block1.bn1: torch.nn.modules.batchnorm.BatchNorm2d/_native_batch_norm_legit_no_training_2: aten._native_batch_norm_legit_no_training.defaultJô
+pkg.torch.onnx.class_hierarchyÑ['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.batchnorm.BatchNorm2d', 'aten._native_batch_norm_legit_no_training.default']JÎ
+pkg.torch.onnx.fx_node³%_native_batch_norm_legit_no_training_2 : [num_users=1] = call_function[target=torch.ops.aten._native_batch_norm_legit_no_training.default](args = (%add_10, %p_stage2_block1_bn1_weight, %p_stage2_block1_bn1_bias, %b_stage2_block1_bn1_running_mean, %b_stage2_block1_bn1_running_var, 0.1, 1e-05), kwargs = {})J|
+pkg.torch.onnx.name_scopes^['', 'stage2', 'stage2.block1', 'stage2.block1.bn1', '_native_batch_norm_legit_no_training_2']Jš
+pkg.torch.onnx.stack_traceûFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 97, in forward
+    x = torch.relu(self.bn1(x))
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\batchnorm.py", line 210, in forward
+    return F.batch_norm(
+î
+	getitem_6relu_2node_relu_2"ReluJ©
+	namespace›: __main__.PTGazeResNetPreact/stage2: torch.nn.modules.container.Sequential/stage2.block1: __main__.PTGazeResNetPreact.BasicBlock/relu_2: aten.relu.defaultJª
+pkg.torch.onnx.class_hierarchy‡['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.relu.default']Jˆ
+pkg.torch.onnx.fx_noden%relu_2 : [num_users=2] = call_function[target=torch.ops.aten.relu.default](args = (%getitem_6,), kwargs = {})JG
+pkg.torch.onnx.name_scopes)['', 'stage2', 'stage2.block1', 'relu_2']J˜
+pkg.torch.onnx.stack_traceùFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 97, in forward
+    x = torch.relu(self.bn1(x))
+½
+relu_2
+stage2.block1.conv1.weight
+stage2.block1.conv1.weight_bias	getitem_9node_Conv_132"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ J£
+	namespace•: __main__.PTGazeResNetPreact/stage2: torch.nn.modules.container.Sequential/stage2.block1: __main__.PTGazeResNetPreact.BasicBlock/stage2.block1.bn2: torch.nn.modules.batchnorm.BatchNorm2d/_native_batch_norm_legit_no_training_3: aten._native_batch_norm_legit_no_training.defaultJV
+!pkg.onnxscript.rewriter.rule_name1FuseBatchNormIntoConv, RemoveOptionalBiasFromConvJô
+pkg.torch.onnx.class_hierarchyÑ['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.batchnorm.BatchNorm2d', 'aten._native_batch_norm_legit_no_training.default']JĞ
+pkg.torch.onnx.fx_nodeµ%_native_batch_norm_legit_no_training_3 : [num_users=1] = call_function[target=torch.ops.aten._native_batch_norm_legit_no_training.default](args = (%conv2d_3, %p_stage2_block1_bn2_weight, %p_stage2_block1_bn2_bias, %b_stage2_block1_bn2_running_mean, %b_stage2_block1_bn2_running_var, 0.1, 1e-05), kwargs = {})J|
+pkg.torch.onnx.name_scopes^['', 'stage2', 'stage2.block1', 'stage2.block1.bn2', '_native_batch_norm_legit_no_training_3']Jš
+pkg.torch.onnx.stack_traceûFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 99, in forward
+    y = torch.relu(self.bn2(y))
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\batchnorm.py", line 210, in forward
+    return F.batch_norm(
+î
+	getitem_9relu_3node_relu_3"ReluJ©
+	namespace›: __main__.PTGazeResNetPreact/stage2: torch.nn.modules.container.Sequential/stage2.block1: __main__.PTGazeResNetPreact.BasicBlock/relu_3: aten.relu.defaultJª
+pkg.torch.onnx.class_hierarchy‡['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.relu.default']Jˆ
+pkg.torch.onnx.fx_noden%relu_3 : [num_users=1] = call_function[target=torch.ops.aten.relu.default](args = (%getitem_9,), kwargs = {})JG
+pkg.torch.onnx.name_scopes)['', 'stage2', 'stage2.block1', 'relu_3']J˜
+pkg.torch.onnx.stack_traceùFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 99, in forward
+    y = torch.relu(self.bn2(y))
+€
+relu_3
+stage2.block1.conv2.weightconv2d_4node_Conv_133"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ Jß
+	namespaceÑ: __main__.PTGazeResNetPreact/stage2: torch.nn.modules.container.Sequential/stage2.block1: __main__.PTGazeResNetPreact.BasicBlock/stage2.block1.conv2: torch.nn.modules.conv.Conv2d/conv2d_4: aten.conv2d.defaultJ?
+!pkg.onnxscript.rewriter.rule_nameRemoveOptionalBiasFromConvJÌ
+pkg.torch.onnx.class_hierarchy©['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J¾
+pkg.torch.onnx.fx_node£%conv2d_4 : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%relu_3, %p_stage2_block1_conv2_weight, None, [1, 1], [1, 1]), kwargs = {})J`
+pkg.torch.onnx.name_scopesB['', 'stage2', 'stage2.block1', 'stage2.block1.conv2', 'conv2d_4']J°
+pkg.torch.onnx.stack_trace‘File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 100, in forward
+    y = self.conv2(y)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+¡
+relu_2
+"stage2.block1.shortcut.conv.weightconv2d_5node_Conv_134"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@ @ @ @  J¥
+	namespace—: __main__.PTGazeResNetPreact/stage2: torch.nn.modules.container.Sequential/stage2.block1: __main__.PTGazeResNetPreact.BasicBlock/stage2.block1.shortcut: torch.nn.modules.container.Sequential/stage2.block1.shortcut.conv: torch.nn.modules.conv.Conv2d/conv2d_5: aten.conv2d.defaultJ?
+!pkg.onnxscript.rewriter.rule_nameRemoveOptionalBiasFromConvJõ
+pkg.torch.onnx.class_hierarchyÒ['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.container.Sequential', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J¾
+pkg.torch.onnx.fx_node£%conv2d_5 : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%relu_2, %p_stage2_block1_shortcut_conv_weight, None, [2, 2]), kwargs = {})J‚
+pkg.torch.onnx.name_scopesd['', 'stage2', 'stage2.block1', 'stage2.block1.shortcut', 'stage2.block1.shortcut.conv', 'conv2d_5']J·
+pkg.torch.onnx.stack_trace˜File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 101, in forward
+    y += self.shortcut(x)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+ô
+conv2d_4
+conv2d_5add_21node_add_21"AddJ§
+	namespace™: __main__.PTGazeResNetPreact/stage2: torch.nn.modules.container.Sequential/stage2.block1: __main__.PTGazeResNetPreact.BasicBlock/add_21: aten.add.TensorJ¨
+pkg.torch.onnx.class_hierarchy…['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.add.Tensor']J
+pkg.torch.onnx.fx_nodeu%add_21 : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%conv2d_4, %conv2d_5), kwargs = {})JG
+pkg.torch.onnx.name_scopes)['', 'stage2', 'stage2.block1', 'add_21']J“
+pkg.torch.onnx.stack_traceôFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 101, in forward
+    y += self.shortcut(x)
+ù
+add_21
+stage3.block1.bn1.weight
+stage3.block1.bn1.bias
+stage3.block1.bn1.running_mean
+stage3.block1.bn1.running_var
+getitem_12.node__native_batch_norm_legit_no_training_4__0"BatchNormalization*
+epsilon¬Å'7 *
+momentumfff? J£
+	namespace•: __main__.PTGazeResNetPreact/stage3: torch.nn.modules.container.Sequential/stage3.block1: __main__.PTGazeResNetPreact.BasicBlock/stage3.block1.bn1: torch.nn.modules.batchnorm.BatchNorm2d/_native_batch_norm_legit_no_training_4: aten._native_batch_norm_legit_no_training.defaultJô
+pkg.torch.onnx.class_hierarchyÑ['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.batchnorm.BatchNorm2d', 'aten._native_batch_norm_legit_no_training.default']JÎ
+pkg.torch.onnx.fx_node³%_native_batch_norm_legit_no_training_4 : [num_users=1] = call_function[target=torch.ops.aten._native_batch_norm_legit_no_training.default](args = (%add_21, %p_stage3_block1_bn1_weight, %p_stage3_block1_bn1_bias, %b_stage3_block1_bn1_running_mean, %b_stage3_block1_bn1_running_var, 0.1, 1e-05), kwargs = {})J|
+pkg.torch.onnx.name_scopes^['', 'stage3', 'stage3.block1', 'stage3.block1.bn1', '_native_batch_norm_legit_no_training_4']Jš
+pkg.torch.onnx.stack_traceûFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 97, in forward
+    x = torch.relu(self.bn1(x))
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\batchnorm.py", line 210, in forward
+    return F.batch_norm(
+ğ
+
+getitem_12relu_4node_relu_4"ReluJ©
+	namespace›: __main__.PTGazeResNetPreact/stage3: torch.nn.modules.container.Sequential/stage3.block1: __main__.PTGazeResNetPreact.BasicBlock/relu_4: aten.relu.defaultJª
+pkg.torch.onnx.class_hierarchy‡['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.relu.default']J‰
+pkg.torch.onnx.fx_nodeo%relu_4 : [num_users=2] = call_function[target=torch.ops.aten.relu.default](args = (%getitem_12,), kwargs = {})JG
+pkg.torch.onnx.name_scopes)['', 'stage3', 'stage3.block1', 'relu_4']J˜
+pkg.torch.onnx.stack_traceùFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 97, in forward
+    x = torch.relu(self.bn1(x))
+¾
+relu_4
+stage3.block1.conv1.weight
+stage3.block1.conv1.weight_bias
+getitem_15node_Conv_136"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ J£
+	namespace•: __main__.PTGazeResNetPreact/stage3: torch.nn.modules.container.Sequential/stage3.block1: __main__.PTGazeResNetPreact.BasicBlock/stage3.block1.bn2: torch.nn.modules.batchnorm.BatchNorm2d/_native_batch_norm_legit_no_training_5: aten._native_batch_norm_legit_no_training.defaultJV
+!pkg.onnxscript.rewriter.rule_name1FuseBatchNormIntoConv, RemoveOptionalBiasFromConvJô
+pkg.torch.onnx.class_hierarchyÑ['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.batchnorm.BatchNorm2d', 'aten._native_batch_norm_legit_no_training.default']JĞ
+pkg.torch.onnx.fx_nodeµ%_native_batch_norm_legit_no_training_5 : [num_users=1] = call_function[target=torch.ops.aten._native_batch_norm_legit_no_training.default](args = (%conv2d_6, %p_stage3_block1_bn2_weight, %p_stage3_block1_bn2_bias, %b_stage3_block1_bn2_running_mean, %b_stage3_block1_bn2_running_var, 0.1, 1e-05), kwargs = {})J|
+pkg.torch.onnx.name_scopes^['', 'stage3', 'stage3.block1', 'stage3.block1.bn2', '_native_batch_norm_legit_no_training_5']Jš
+pkg.torch.onnx.stack_traceûFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 99, in forward
+    y = torch.relu(self.bn2(y))
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\batchnorm.py", line 210, in forward
+    return F.batch_norm(
+ğ
+
+getitem_15relu_5node_relu_5"ReluJ©
+	namespace›: __main__.PTGazeResNetPreact/stage3: torch.nn.modules.container.Sequential/stage3.block1: __main__.PTGazeResNetPreact.BasicBlock/relu_5: aten.relu.defaultJª
+pkg.torch.onnx.class_hierarchy‡['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.relu.default']J‰
+pkg.torch.onnx.fx_nodeo%relu_5 : [num_users=1] = call_function[target=torch.ops.aten.relu.default](args = (%getitem_15,), kwargs = {})JG
+pkg.torch.onnx.name_scopes)['', 'stage3', 'stage3.block1', 'relu_5']J˜
+pkg.torch.onnx.stack_traceùFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 99, in forward
+    y = torch.relu(self.bn2(y))
+€
+relu_5
+stage3.block1.conv2.weightconv2d_7node_Conv_137"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ Jß
+	namespaceÑ: __main__.PTGazeResNetPreact/stage3: torch.nn.modules.container.Sequential/stage3.block1: __main__.PTGazeResNetPreact.BasicBlock/stage3.block1.conv2: torch.nn.modules.conv.Conv2d/conv2d_7: aten.conv2d.defaultJ?
+!pkg.onnxscript.rewriter.rule_nameRemoveOptionalBiasFromConvJÌ
+pkg.torch.onnx.class_hierarchy©['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J¾
+pkg.torch.onnx.fx_node£%conv2d_7 : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%relu_5, %p_stage3_block1_conv2_weight, None, [1, 1], [1, 1]), kwargs = {})J`
+pkg.torch.onnx.name_scopesB['', 'stage3', 'stage3.block1', 'stage3.block1.conv2', 'conv2d_7']J°
+pkg.torch.onnx.stack_trace‘File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 100, in forward
+    y = self.conv2(y)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+¡
+relu_4
+"stage3.block1.shortcut.conv.weightconv2d_8node_Conv_138"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@ @ @ @  J¥
+	namespace—: __main__.PTGazeResNetPreact/stage3: torch.nn.modules.container.Sequential/stage3.block1: __main__.PTGazeResNetPreact.BasicBlock/stage3.block1.shortcut: torch.nn.modules.container.Sequential/stage3.block1.shortcut.conv: torch.nn.modules.conv.Conv2d/conv2d_8: aten.conv2d.defaultJ?
+!pkg.onnxscript.rewriter.rule_nameRemoveOptionalBiasFromConvJõ
+pkg.torch.onnx.class_hierarchyÒ['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'torch.nn.modules.container.Sequential', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J¾
+pkg.torch.onnx.fx_node£%conv2d_8 : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%relu_4, %p_stage3_block1_shortcut_conv_weight, None, [2, 2]), kwargs = {})J‚
+pkg.torch.onnx.name_scopesd['', 'stage3', 'stage3.block1', 'stage3.block1.shortcut', 'stage3.block1.shortcut.conv', 'conv2d_8']J·
+pkg.torch.onnx.stack_trace˜File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 101, in forward
+    y += self.shortcut(x)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+ô
+conv2d_7
+conv2d_8add_32node_add_32"AddJ§
+	namespace™: __main__.PTGazeResNetPreact/stage3: torch.nn.modules.container.Sequential/stage3.block1: __main__.PTGazeResNetPreact.BasicBlock/add_32: aten.add.TensorJ¨
+pkg.torch.onnx.class_hierarchy…['__main__.PTGazeResNetPreact', 'torch.nn.modules.container.Sequential', '__main__.PTGazeResNetPreact.BasicBlock', 'aten.add.Tensor']J
+pkg.torch.onnx.fx_nodeu%add_32 : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%conv2d_7, %conv2d_8), kwargs = {})JG
+pkg.torch.onnx.name_scopes)['', 'stage3', 'stage3.block1', 'add_32']J“
+pkg.torch.onnx.stack_traceôFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\container.py", line 259, in forward
+    input = module(input)
+  File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 101, in forward
+    y += self.shortcut(x)
+–	
+add_32
+	bn.weight
+bn.bias
+bn.running_mean
+bn.running_var
+getitem_18.node__native_batch_norm_legit_no_training_6__0"BatchNormalization*
+epsilon¬Å'7 *
+momentumfff? J°
+	namespace¢: __main__.PTGazeResNetPreact/bn: torch.nn.modules.batchnorm.BatchNorm2d/_native_batch_norm_legit_no_training_6: aten._native_batch_norm_legit_no_training.defaultJ 
+pkg.torch.onnx.class_hierarchy~['__main__.PTGazeResNetPreact', 'torch.nn.modules.batchnorm.BatchNorm2d', 'aten._native_batch_norm_legit_no_training.default']J’
+pkg.torch.onnx.fx_node÷%_native_batch_norm_legit_no_training_6 : [num_users=1] = call_function[target=torch.ops.aten._native_batch_norm_legit_no_training.default](args = (%add_32, %p_bn_weight, %p_bn_bias, %b_bn_running_mean, %b_bn_running_var, 0.1, 1e-05), kwargs = {})JR
+pkg.torch.onnx.name_scopes4['', 'bn', '_native_batch_norm_legit_no_training_6']J 
+pkg.torch.onnx.stack_traceFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\batchnorm.py", line 210, in forward
+    return F.batch_norm(
+Ÿ
+
+getitem_18relu_6node_relu_6"ReluJD
+	namespace7: __main__.PTGazeResNetPreact/relu_6: aten.relu.defaultJV
+pkg.torch.onnx.class_hierarchy4['__main__.PTGazeResNetPreact', 'aten.relu.default']J‰
+pkg.torch.onnx.fx_nodeo%relu_6 : [num_users=1] = call_function[target=torch.ops.aten.relu.default](args = (%getitem_18,), kwargs = {})J,
+pkg.torch.onnx.name_scopes['', 'relu_6']J
+pkg.torch.onnx.stack_traceFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+Ì
+relu_6
+val_94mean	node_mean"
+ReduceMean*
+keepdims *
+noop_with_empty_axes  J>
+	namespace1: __main__.PTGazeResNetPreact/mean: aten.mean.dimJR
+pkg.torch.onnx.class_hierarchy0['__main__.PTGazeResNetPreact', 'aten.mean.dim']J
+pkg.torch.onnx.fx_nodet%mean : [num_users=1] = call_function[target=torch.ops.aten.mean.dim](args = (%relu_6, [-1, -2], True), kwargs = {})J*
+pkg.torch.onnx.name_scopes['', 'mean']J
+pkg.torch.onnx.stack_traceFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+
+mean
+val_99viewnode_Reshape_141"Reshape*
+	allowzero JB
+	namespace5: __main__.PTGazeResNetPreact/view: aten.view.defaultJ<
+!pkg.onnxscript.rewriter.rule_nameMaterializeReshapeShapeJV
+pkg.torch.onnx.class_hierarchy4['__main__.PTGazeResNetPreact', 'aten.view.default']J—
+pkg.torch.onnx.fx_node}%view : [num_users=1] = call_function[target=torch.ops.aten.view.default](args = (%mean, [%sym_size_int_3, -1]), kwargs = {})J*
+pkg.torch.onnx.name_scopes['', 'view']J
+pkg.torch.onnx.stack_traceFile "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 119, in forward
+    x = self._conv(x).view(x.size(0), -1)
+§
+view
+	head_posecatnode_cat"Concat*
+axis J@
+	namespace3: __main__.PTGazeResNetPreact/cat: aten.cat.defaultJU
+pkg.torch.onnx.class_hierarchy3['__main__.PTGazeResNetPreact', 'aten.cat.default']J‡
+pkg.torch.onnx.fx_nodem%cat : [num_users=1] = call_function[target=torch.ops.aten.cat.default](args = ([%view, %y], 1), kwargs = {})J)
+pkg.torch.onnx.name_scopes['', 'cat']J¡
+pkg.torch.onnx.stack_trace‚File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 120, in forward
+    return self.fc(torch.cat([x, y], dim=1))
+î
+cat
+	fc.weight
+fc.biasgaze_vecnode_linear"Gemm*
+transA  *
+transB *
+alpha  €? *
+beta  €? Ji
+	namespace\: __main__.PTGazeResNetPreact/fc: torch.nn.modules.linear.Linear/linear: aten.linear.defaultJz
+pkg.torch.onnx.class_hierarchyX['__main__.PTGazeResNetPreact', 'torch.nn.modules.linear.Linear', 'aten.linear.default']J
+pkg.torch.onnx.fx_nodeƒ%linear : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%cat, %p_fc_weight, %p_fc_bias), kwargs = {})J2
+pkg.torch.onnx.name_scopes['', 'fc', 'linear']Jº
+pkg.torch.onnx.stack_trace›File "D:\phase2-2-airy\phase2-2-airy\model\gaze\export_onnx.py", line 120, in forward
+    return self.fc(torch.cat([x, y], dim=1))
+  File "C:\Espressif\tools\python\Lib\site-packages\torch\nn\modules\linear.py", line 134, in forward
+    return F.linear(input, self.weight, self.bias)
+main_graph*YBconv.weightj"
+locationmingmou_gaze.onnx.dataj
+offset0j
+length576p*kBstage1.block1.conv1.weightj"
+locationmingmou_gaze.onnx.dataj
+offset576j
+length9216p*lBstage1.block1.conv2.weightj"
+locationmingmou_gaze.onnx.dataj
+offset9792j
+length9216p*`Bstage2.block1.bn1.weightJ@»Î=‘Ü±=›ì=
+ÏÜ=Ë½=5·¤=ÅÌå=•Ğº=şıâ=#ôß=¿™ğ="å’=§ÿá=Î^·=ÈCÍ=Ã ã=*^Bstage2.block1.bn1.biasJ@©Âz¼ıÀ.½`š@»İã+»«½9”<‰<ø½ü:y%¼Á¬¼Ç–9f¼¼1§&=…ø¼òò»Ì§&<òTÁ:*n Bstage2.block1.conv1.weightj"
+locationmingmou_gaze.onnx.dataj
+offset19008j
+length18432p*n  Bstage2.block1.conv2.weightj"
+locationmingmou_gaze.onnx.dataj
+offset37440j
+length36864p*u B"stage2.block1.shortcut.conv.weightj"
+locationmingmou_gaze.onnx.dataj
+offset74304j
+length2048p*¡ Bstage3.block1.bn1.weightJ€ˆûº=³Q°=2«=KàÀ=‹ â=M='x¨=a¾½=Ì¨º=D7´=c¯=)S¿=ÁÛ=áeÁ=Ó>Ğ=ZûÌ=Ÿo=£#É=£JÖ=.°±=¯f»=\ÜÎ=8Ë©=šâÉ="m¥=—‰Â=0ÅÆ=İİç=~ÈÏ=n}Î=Âs°=¾Úå=*Ÿ Bstage3.block1.bn1.biasJ€R“½sc6½U¼Ükf½lh½åÚ~¼-x¼ğ¢[½0yô¼Ø ½–	¬¼ã²L½€w/½a½¤%ÿ¼¬zF½î€¼¢Hï¼\V‰½8S½>à¼E‡D½7Æ½-¬½yÛ¼sKM½;.½Ê*k½4½@”å¼%8
+½¾ËŒ½*n@ Bstage3.block1.conv1.weightj"
+locationmingmou_gaze.onnx.dataj
+offset76352j
+length73728p*p@@Bstage3.block1.conv2.weightj"
+locationmingmou_gaze.onnx.dataj
+offset150080j
+length147456p*v@ B"stage3.block1.shortcut.conv.weightj"
+locationmingmou_gaze.onnx.dataj
+offset297536j
+length8192p*’@B	bn.weightJ€õ¼ =ÁÌ…>5E–>˜Ë">Ã¬w=bPs>QØ>Œ‹Ñ=ŒfB>z >P.>Õ¯’>Vü>@r<>®O^>––>P">U7>¶ú•>:—ï>T[>ªu}=ğ—>i@>g¨Y>Öw>D_>åú”>)r•>­§k>¶§v>•p>t‚>½–>+Zd>XæB>ñ\±>t?>J¦‰>W˜>åh>¸/™>¥ª/>ùt>bı >çm¾>"ñô=â2>-›¤=L>ï¶>^QH>µ×˜=M>µš³>µ{=ë« >	>˜?>c|‚=ùÁ>QH=„ªU>`&M>*@Bbn.biasJ€VJ¼dgä½ª¢¾“Êå¼­¼¸â²½WÄÎ¼ğ¼b/½sU¾~;O½z££½¢Öş¼[˜>½Ù?L½b¾€v¤¼Û¼á8(½a&¾H½½Š¼Œˆ½B¨c½‘«½®”½K39½£ A½è­½ãj½¶V½ÁR½=H†½Û‘¾ÎN“½vï¼|Aˆ½Ç¶Ú¼Aø›½õ©½?Ñõ¼b¾Y½æB<¼¾'(½œC¾×6á¼€öK½öH¼Y±½E¾ªâ¼ `‹»…Â½9Ü½à¢»›ï½ì@Ó¼ëë½©+œ¼aÈ¾òî»­k½Ü„½½*XBB	fc.weightj"
+locationmingmou_gaze.onnx.dataj
+offset305728j
+length528p*Bfc.biasJ/1ê½#=*fBstage2.block1.bn1.running_meanJ@âÙ<<Ÿ”B<)<1µp=§êø;£ï9ãÔ=¤©<K¦ş»Å^½üLJ=Šİÿ;Ì|¼1.¬º	`6=—+¼*eBstage2.block1.bn1.running_varJ@ö³’:ı&[:ƒ P;¹ ;¯2;àĞÃ:1;¥†Â:d\Æ:~ÎŸ:ãÖK;8ĞŞ:ÀzK;%J;â…;):;*§ Bstage3.block1.bn1.running_meanJ€x©†¼‚¨L¼ı½¼™?¿¼Œ\ ¼pc¼Öü¼¼¾ß—<ğÊ²¼ŠFÑº¼‡9¼È <¼ƒ`¼#Ê¼R<Ø¼Fë‹¼ë+¥:I&ë¼ëQÛ¼°¨±¼'å»6t¼Óï;[´¼¦¨»œ(¸:i¸‹»fxe¼$D±¼?$é¼Hœ];¬½*¦ Bstage3.block1.bn1.running_varJ€Ô:…÷ :¹°ı9ï˜í9sA :€+¹9ªî::š:÷O:¶®˜9
+TÍ9÷«Ê9@fõ9—%:Q:Äoá9Åî9%¨:ß:ZÙĞ9trë9àVÃ9(YÏ9µù9à¤ß9®:!O:vT:¸û,:t°*:‹Àô9#.:*˜@Bbn.running_meanJ€Ìzz:3wš»´a¼M:G «:KNŒ»‚øŸ:ˆ`‚ºˆZj9Ô»!óH»1z•»*»j:ôÙh» Üº°±¦»š@à:Õîº8	Q»µ&K¼ÈÛ®»z§91¦»
+ZS¹àÀi»EÎB;AËl»€qb»(¶[»è:0áº‡à:‚Mp»
+İ»Dêşºú”¯ºÁÖç¹İ|¹ùOÅ;ùrÈ»Eïö:Ü¼>	ïºœ6Á:Ø»Ö½H¼/»úk¯9]Á;Œ=›»ÊØê»Å5à¹Š°¹4»Ø¿°»mV:†	¼,“:0ØJ;y°„ºokî»ó«Ì:õÖ;‰,›»*—@Bbn.running_varJ€oş²6\)8F
+b85•7õ.‰6şù8»B71ö6F%Ö72—8©ûQ7Ú’z8m„v7†" 7ÜY8Üµ`8´Í“7[1h7âçE8T:X9ùÓÕ7Ş|6­Œ8fQ¹7=‰à7FD8@$é7Kˆe8[ˆ:8V)8‡(8ÎG8©8ãdf8œVî7…À7j¨Ø8gĞÄ7caL8?8/—ˆ7FŒ8P£7kŠj7Ñq79[(7Éø’7m{½6äÌ¾7Ü@™8Ä#Î7÷ ¶6÷æğ7~2¸8¶¬Œ6Wo8˜ \7ŠÉ7q£6,Ôá8î7j6,8“xÇ7*Bval_94Jÿÿÿÿÿÿÿÿşÿÿÿÿÿÿÿ*XBconv.weight_biasJ@øÙw½0ÑH¾	Kˆ=ö=œ›À=¤‰8¾û‰=…¼¼tFé¼Ò$A¼ğg˜=V ¯=1Ö=Ãº¨=àY=-OT¾*gBstage1.block1.conv1.weight_biasJ@<#¾¡ñœ½ô±½=#©Ì½›šƒ¾
+¿$>h—¦;¨ı0;¬ ´=Mñ½érˆ>Ûaµ=ÓZ=¤üz>.m†½bü2>*¨ Bstage2.block1.conv1.weight_biasJ€T4O½èT	=Z­±<fdy=Xt,½3ò¿=Î¼´p×=&_®½òF½i¸¾¢¨=áu´¼ø¤=r¨«½b›İ=LoC=\.Ä=Ú¥È¼?-¹=‡UÒ¼œZ‹=&½Ó=Ğš%<4Ô ¾K•>FT½.AÅ<¢G¤=€õ¾¯>Î8–=*¨@Bstage3.block1.conv1.weight_biasJ€í^<(M³<ái=Š>=‰= = Ü<»™¼õ¤®½E½pÑë;(Õe¼"öš¼Î½À°Ê»Øj=ˆló»|¯¼(–“;U0®¼øì…½€D<¼ÖT”½(ŒL=à#í<øC£»HÜ›<­ '=eI½ Ö< ½¯½¢ ²¼Ä1O=Py;;äFî<ÀCM:Èƒ=6£Z½F&Â<pÏÎ<²§ñ<ı‰<Ûƒ
+½ä7²=Ô††=³÷<œ¨;šÅÄ<ÌY<½ü\ñ<²=“æ=¦FŠ=Ğ…»g{=¬š<ğ|S½pT<8Ğ»£V=S[%=~­½è½%¼*Bval_99Jÿÿÿÿÿÿÿÿ@       ZÎ
+	eye_image
+
+batch
+
+$
+<"=
+/pkg.torch.export.graph_signature.InputSpec.kind
+USER_INPUT"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"&
+!pkg.torch.onnx.original_node_namexZÆ
+	head_pose
+
+batch
+"=
+/pkg.torch.export.graph_signature.InputSpec.kind
+USER_INPUT"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"&
+!pkg.torch.onnx.original_node_nameyb
+gaze_vec
+
+batch
+"?
+0pkg.torch.export.graph_signature.OutputSpec.kindUSER_OUTPUT"+
+!pkg.torch.onnx.original_node_namelinearj%
+conv.weight
+
+
+
+
+j4
+stage1.block1.conv1.weight
+
+
+
+
+jô
+stage1.block1.conv2.weight
+
+
+
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"A
+!pkg.torch.onnx.original_node_namep_stage1_block1_conv2_weightjä
+stage2.block1.bn1.weight
+
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"?
+!pkg.torch.onnx.original_node_namep_stage2_block1_bn1_weightjà
+stage2.block1.bn1.bias
+
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"=
+!pkg.torch.onnx.original_node_namep_stage2_block1_bn1_biasj4
+stage2.block1.conv1.weight
+
+ 
+
+
+jô
+stage2.block1.conv2.weight
+
+ 
+ 
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"A
+!pkg.torch.onnx.original_node_namep_stage2_block1_conv2_weightj„
+"stage2.block1.shortcut.conv.weight
+
+ 
+
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"I
+!pkg.torch.onnx.original_node_name$p_stage2_block1_shortcut_conv_weightjä
+stage3.block1.bn1.weight
+
+
+ "<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"?
+!pkg.torch.onnx.original_node_namep_stage3_block1_bn1_weightjà
+stage3.block1.bn1.bias
+
+
+ "<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"=
+!pkg.torch.onnx.original_node_namep_stage3_block1_bn1_biasj4
+stage3.block1.conv1.weight
+
+@
+ 
+
+jô
+stage3.block1.conv2.weight
+
+@
+@
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"A
+!pkg.torch.onnx.original_node_namep_stage3_block1_conv2_weightj„
+"stage3.block1.shortcut.conv.weight
+
+@
+ 
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"I
+!pkg.torch.onnx.original_node_name$p_stage3_block1_shortcut_conv_weightjÆ
+	bn.weight
+
+
+@"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"0
+!pkg.torch.onnx.original_node_namep_bn_weightjÂ
+bn.bias
+
+
+@"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone".
+!pkg.torch.onnx.original_node_name	p_bn_biasjÊ
+	fc.weight
+
+
+B"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"0
+!pkg.torch.onnx.original_node_namep_fc_weightjÂ
+fc.bias
+
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone".
+!pkg.torch.onnx.original_node_name	p_fc_biasjí
+stage2.block1.bn1.running_mean
+
+
+"9
+/pkg.torch.export.graph_signature.InputSpec.kindBUFFER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentTrue"E
+!pkg.torch.onnx.original_node_name b_stage2_block1_bn1_running_meanjë
+stage2.block1.bn1.running_var
+
+
+"9
+/pkg.torch.export.graph_signature.InputSpec.kindBUFFER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentTrue"D
+!pkg.torch.onnx.original_node_nameb_stage2_block1_bn1_running_varjí
+stage3.block1.bn1.running_mean
+
+
+ "9
+/pkg.torch.export.graph_signature.InputSpec.kindBUFFER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentTrue"E
+!pkg.torch.onnx.original_node_name b_stage3_block1_bn1_running_meanjë
+stage3.block1.bn1.running_var
+
+
+ "9
+/pkg.torch.export.graph_signature.InputSpec.kindBUFFER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentTrue"D
+!pkg.torch.onnx.original_node_nameb_stage3_block1_bn1_running_varjÏ
+bn.running_mean
+
+
+@"9
+/pkg.torch.export.graph_signature.InputSpec.kindBUFFER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentTrue"6
+!pkg.torch.onnx.original_node_nameb_bn_running_meanjÍ
+bn.running_var
+
+
+@"9
+/pkg.torch.export.graph_signature.InputSpec.kindBUFFER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentTrue"5
+!pkg.torch.onnx.original_node_nameb_bn_running_varjR
+val_94
+
+
+"<
+$pkg.onnxscript.optimizer.folded_from['val_92', 'val_93']j
+conv.weight_bias
+
+
+j-
+stage1.block1.conv1.weight_bias
+
+
+j-
+stage2.block1.conv1.weight_bias
+
+
+ j-
+stage3.block1.conv1.weight_bias
+
+
+@j
+val_99
+
+
+j&
+getitem
+
+batch
+
+$
+<j#
+relu
+
+batch
+
+$
+<j(
+	getitem_3
+
+batch
+
+$
+<j%
+relu_1
+
+batch
+
+$
+<j'
+conv2d_2
+
+batch
+
+$
+<j%
+add_10
+
+batch
+
+$
+<j(
+	getitem_6
+
+batch
+
+$
+<j%
+relu_2
+
+batch
+
+$
+<j(
+	getitem_9
+
+batch
+ 
+
+j%
+relu_3
+
+batch
+ 
+
+j'
+conv2d_4
+
+batch
+ 
+
+j'
+conv2d_5
+
+batch
+ 
+
+j%
+add_21
+
+batch
+ 
+
+j)
+
+getitem_12
+
+batch
+ 
+
+j%
+relu_4
+
+batch
+ 
+
+j)
+
+getitem_15
+
+batch
+@
+	
+j%
+relu_5
+
+batch
+@
+	
+j'
+conv2d_7
+
+batch
+@
+	
+j'
+conv2d_8
+
+batch
+@
+	
+j%
+add_32
+
+batch
+@
+	
+j)
+
+getitem_18
+
+batch
+@
+	
+j%
+relu_6
+
+batch
+@
+	
+j#
+mean
+
+batch
+@
+
+j
+view
+
+batch
+@j
+cat
+
+batch
+B‚ÿ
+0pkg.torch.export.ExportedProgram.graph_signatureÊ
+# inputs
+p_conv_weight: PARAMETER target='conv.weight'
+p_stage1_block1_bn1_weight: PARAMETER target='stage1.block1.bn1.weight'
+p_stage1_block1_bn1_bias: PARAMETER target='stage1.block1.bn1.bias'
+p_stage1_block1_conv1_weight: PARAMETER target='stage1.block1.conv1.weight'
+p_stage1_block1_bn2_weight: PARAMETER target='stage1.block1.bn2.weight'
+p_stage1_block1_bn2_bias: PARAMETER target='stage1.block1.bn2.bias'
+p_stage1_block1_conv2_weight: PARAMETER target='stage1.block1.conv2.weight'
+p_stage2_block1_bn1_weight: PARAMETER target='stage2.block1.bn1.weight'
+p_stage2_block1_bn1_bias: PARAMETER target='stage2.block1.bn1.bias'
+p_stage2_block1_conv1_weight: PARAMETER target='stage2.block1.conv1.weight'
+p_stage2_block1_bn2_weight: PARAMETER target='stage2.block1.bn2.weight'
+p_stage2_block1_bn2_bias: PARAMETER target='stage2.block1.bn2.bias'
+p_stage2_block1_conv2_weight: PARAMETER target='stage2.block1.conv2.weight'
+p_stage2_block1_shortcut_conv_weight: PARAMETER target='stage2.block1.shortcut.conv.weight'
+p_stage3_block1_bn1_weight: PARAMETER target='stage3.block1.bn1.weight'
+p_stage3_block1_bn1_bias: PARAMETER target='stage3.block1.bn1.bias'
+p_stage3_block1_conv1_weight: PARAMETER target='stage3.block1.conv1.weight'
+p_stage3_block1_bn2_weight: PARAMETER target='stage3.block1.bn2.weight'
+p_stage3_block1_bn2_bias: PARAMETER target='stage3.block1.bn2.bias'
+p_stage3_block1_conv2_weight: PARAMETER target='stage3.block1.conv2.weight'
+p_stage3_block1_shortcut_conv_weight: PARAMETER target='stage3.block1.shortcut.conv.weight'
+p_bn_weight: PARAMETER target='bn.weight'
+p_bn_bias: PARAMETER target='bn.bias'
+p_fc_weight: PARAMETER target='fc.weight'
+p_fc_bias: PARAMETER target='fc.bias'
+b_stage1_block1_bn1_running_mean: BUFFER target='stage1.block1.bn1.running_mean' persistent=True
+b_stage1_block1_bn1_running_var: BUFFER target='stage1.block1.bn1.running_var' persistent=True
+b_stage1_block1_bn1_num_batches_tracked: BUFFER target='stage1.block1.bn1.num_batches_tracked' persistent=True
+b_stage1_block1_bn2_running_mean: BUFFER target='stage1.block1.bn2.running_mean' persistent=True
+b_stage1_block1_bn2_running_var: BUFFER target='stage1.block1.bn2.running_var' persistent=True
+b_stage1_block1_bn2_num_batches_tracked: BUFFER target='stage1.block1.bn2.num_batches_tracked' persistent=True
+b_stage2_block1_bn1_running_mean: BUFFER target='stage2.block1.bn1.running_mean' persistent=True
+b_stage2_block1_bn1_running_var: BUFFER target='stage2.block1.bn1.running_var' persistent=True
+b_stage2_block1_bn1_num_batches_tracked: BUFFER target='stage2.block1.bn1.num_batches_tracked' persistent=True
+b_stage2_block1_bn2_running_mean: BUFFER target='stage2.block1.bn2.running_mean' persistent=True
+b_stage2_block1_bn2_running_var: BUFFER target='stage2.block1.bn2.running_var' persistent=True
+b_stage2_block1_bn2_num_batches_tracked: BUFFER target='stage2.block1.bn2.num_batches_tracked' persistent=True
+b_stage3_block1_bn1_running_mean: BUFFER target='stage3.block1.bn1.running_mean' persistent=True
+b_stage3_block1_bn1_running_var: BUFFER target='stage3.block1.bn1.running_var' persistent=True
+b_stage3_block1_bn1_num_batches_tracked: BUFFER target='stage3.block1.bn1.num_batches_tracked' persistent=True
+b_stage3_block1_bn2_running_mean: BUFFER target='stage3.block1.bn2.running_mean' persistent=True
+b_stage3_block1_bn2_running_var: BUFFER target='stage3.block1.bn2.running_var' persistent=True
+b_stage3_block1_bn2_num_batches_tracked: BUFFER target='stage3.block1.bn2.num_batches_tracked' persistent=True
+b_bn_running_mean: BUFFER target='bn.running_mean' persistent=True
+b_bn_running_var: BUFFER target='bn.running_var' persistent=True
+b_bn_num_batches_tracked: BUFFER target='bn.num_batches_tracked' persistent=True
+x: USER_INPUT
+y: USER_INPUT
+
+# outputs
+linear: USER_OUTPUT
+‚J
+2pkg.torch.export.ExportedProgram.range_constraints{s17: VR[0, int_oo]}B
+ 
