@@ -42,8 +42,11 @@ class AgentHandler(SimpleHTTPRequestHandler):
             self.json_response(404, {'error': 'not_found'})
             return
         # Browsers must submit same-origin JSON. Reject cross-site model invocations.
-        expected = f'http://127.0.0.1:{self.server.server_port}'
-        if self.headers.get('Origin') not in (None, expected) or self.headers.get('Host') != f'127.0.0.1:{self.server.server_port}':
+        # Accept both 127.0.0.1 and localhost loopback forms.
+        port = self.server.server_port
+        origins = {f'http://127.0.0.1:{port}', f'http://localhost:{port}'}
+        hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
+        if self.headers.get('Origin') not in (None, *origins) or self.headers.get('Host') not in hosts:
             self.json_response(403, {'error': 'origin_denied'})
             return
         if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
