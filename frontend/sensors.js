@@ -6,8 +6,8 @@
 export async function observeFace(video, stream, onFrame, status, signal) {
   let detector, raf, stopped=false, lastFrame=-1, lastRun=0;
   let ortSession=null, ortLoading=false;
-  let gazeInFlight=false, latestGaze=null, gazeMisses=0;
-  let patchCanvas=null;
+  let gazeInFlight=false, latestGaze=null, gazeMisses=0, gazeErrShown=false;
+  let patchCanvas={v:null};
   const stop=()=>{stopped=true;cancelAnimationFrame(raf);detector?.close();detector=null;};
   signal.addEventListener('abort',stop,{once:true});
   const check=()=>{if(signal.aborted){stop();throw new DOMException('Cancelled','AbortError');}};
@@ -40,7 +40,7 @@ export async function observeFace(video, stream, onFrame, status, signal) {
               const matrix=result.facialTransformationMatrixes?.[0]||null;
               inferGaze(video,patchCanvas,ortSession,face,matrix)
                 .then(g=>{if(g){latestGaze=g;gazeMisses=0;}else if(++gazeMisses>30)latestGaze=null;})
-                .catch(()=>{})
+                .catch(()=>{if(!gazeErrShown){gazeErrShown=true;status('视线推理异常，已自动降级为基础眼部通道。');}})
                 .finally(()=>{gazeInFlight=false;});
             }
             if(features&&latestGaze)features=[...features,...latestGaze];
@@ -56,11 +56,12 @@ export async function observeFace(video, stream, onFrame, status, signal) {
 
 // ---- Mingmou gaze model support ----
 const GAZE_MODEL_URL='/models/mingmou_gaze.onnx';
+let ortLib=null; // onnxruntime-web module, kept at module scope for inferGaze
 
 async function loadGazeModel(status){
   try{
-    const ort=await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.mjs');
-    ort.env.wasm.numThreads=1; // single-threaded: the local dev server sends no COOP/COEP headers
+    ortLib=await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.mjs');
+    ortLib.env.wasm.numThreads=1; // single-threaded: the local dev server sends no COOP/COEP headers
     const session=await ort.InferenceSession.create(GAZE_MODEL_URL,{executionProviders:['wasm']});
     status('视线模型加载完成，校准后可提升注视精度。');
     return session;
@@ -87,7 +88,7 @@ async function inferGaze(video, canvasRef, session, face, matrix){
     const Cx=(Ox+Ix)/2,Cy=(Oy+Iy)/2;
     const s=24/len; // eye region spans 2.5 corner-distances -> 60px patch width
     const a=s*ux,b=s*uy,c=s*vx,d=s*vy;
-    const e=30-a*Cx-c*Cy,f=18-b*Cy-d*Cy;
+    const e=30-a*Cx-c*Cy,f=18-b*Cx-d*Cy;
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,60,36);
     ctx.save();ctx.setTransform(a,b,c,d,e,f);ctx.drawImage(video,0,0);ctx.restore();
     const px=ctx.getImageData(0,0,60,36).data;
@@ -104,8 +105,8 @@ async function inferGaze(video, canvasRef, session, face, matrix){
     }
     if(!head)return null;
     const feeds={
-      eye_image:new ort.Tensor('float32',gray,[1,1,36,60]),
-      head_pose:new ort.Tensor('float32',Float32Array.from(head),[1,2]),
+      eye_image:new ortLib.Tensor('float32',gray,[1,1,36,60]),
+      head_pose:new ortLib.Tensor('float32',Float32Array.from(head),[1,2]),
     };
     const out=await session.run(feeds);
     const vec=out[Object.keys(out)[0]].data;
