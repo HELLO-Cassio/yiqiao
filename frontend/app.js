@@ -227,25 +227,29 @@ function processFrame(frame){
   if(!baselineSince)baselineSince=frame.now;
   if(frame.now-baselineSince<2000)return;
   if(calibration){calibration.frames.push(frame);return;}
-  if(!interacted||$('#choiceSheet').hidden||!$('#option0')||busy||frame.now<eyeReadyAt||window.speechSynthesis?.speaking)return;
+  if(!interacted||$('#choiceSheet').hidden||!$('#option0')||busy||frame.now<eyeReadyAt)return;
   const mode=$('#eyeMode').value;
   if(mode==='binary'){
+    if(window.speechSynthesis?.speaking||frame.now<speakingUntil)return;
     eyeState=binaryEye(eyeState,frame.eyes,frame.now,version);
     $('#sensorStatus').textContent=eyeState.phase==='ready'?'已准备选择：睁眼保持 2 秒选 1；闭眼保持 1.2 秒选 2。':'每一轮先主动闭眼约 1 秒再睁开，准备选择；阅读时睁眼不会直接选中。';
     if(eyeState.pick!==null&&eyeState.pick!==undefined)choose(eyeState.pick,'眼部二选一',version);
   }
   if(mode==='gaze'){
+    const speaking=!!window.speechSynthesis?.speaking||frame.now<speakingUntil;
     const point=frame.eyes==='open'?predictGaze(gazeModel,frame.features):null;
     if(!point||point.x<0||point.x>1||point.y<0||point.y>1){gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;return;}
     const x=point.x*innerWidth,y=point.y*innerHeight,cursor=$('#gazeCursor');cursor.hidden=false;cursor.style.setProperty('--cursor-x',`${x}px`);cursor.style.setProperty('--cursor-y',`${y}px`);
     const index=[0,1].find(i=>{const r=$(`#option${i}`).getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});
     for(let i=0;i<2;i++)$(`#option${i}`).classList.toggle('target-focus',i===index);
     if(index===undefined){gazeNeedsExit=false;gazeHold={index:null,since:0};return;}
-    if(gazeNeedsExit)return;
+    if(gazeNeedsExit){$('#sensorStatus').textContent='请先将视线移开选项，再回看并停留以选择。';return;}
+    if(speaking){gazeHold={index:null,since:0};$('#sensorStatus').textContent='正在朗读，先看准选项；朗读结束后停留 1.5 秒即可选择。';return;}
     if(gazeHold.index!==index)gazeHold={index,since:frame.now};
     else if(frame.now-gazeHold.since>1500){gazeHold={index:null,since:0};choose(index,'校准后的注视停留',version);}
   }
   if($('#faceMode').value==='on'){
+    if(window.speechSynthesis?.speaking||frame.now<speakingUntil)return;
     const key=frame.brow>.65&&frame.mouth<.35?0:frame.mouth>.65&&frame.brow<.35?1:null;
     if(key===null){faceArmed=true;faceState={key:null,since:0,spent:false};return;}
     if(!faceArmed)return;
@@ -280,6 +284,7 @@ function calibrationStep(){
     if(calibration.index===calibrationPoints.length){
       const passed=calibration.validation.every(error=>error<.18),model=calibration.model;
       cancelCalibration();gazeModel=passed?model:null;$('#eyeMode').value=passed?'gaze':'system';
+      if(passed)gazeNeedsExit=false;
       notice(passed?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'独立验证未通过，未启用视线点击；已关闭网页眼部选择。');return;
     }
     calibrationStep();
