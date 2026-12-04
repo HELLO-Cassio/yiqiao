@@ -43,9 +43,45 @@ Agent 复用现有两个接口：`GET /api/agent/config` 检查配置是否完�
 - 眼部与动作交互是实验功能，需要真实设备与使用者测试；不能把开启摄像头等同于精准眼动。
 - 手机执行器尚未接入，跨应用任务不会显示为已成功执行。
 
+## 中文录音识别与构音适配
+
+本项目已将工作包中的 Whisper 路线接入当前 Python 后端：浏览器上传原始录音，经本机独立语音服务转写，再由使用者核对、修改并放入输入框。点击发送后才进入 Agent。普通浏览器语音入口仍保留，眼部代码未改动。
+
+**当前状态：多语言 Whisper-small 的通用中文识别可运行；工作包没有提供中文构音障碍标注数据或已微调权重，因此中文构音适配尚未训练、没有前后准确率结论。** TORGO 英文权重或改用 `language=zh` 本身不等于完成中文构音适配。构音选项只有在提供实际导出的中文训练模型后才能启用。
+
+首次安装推理环境（Python 3.10+，推荐 3.12）：
+
+```powershell
+py -3.12 -m venv .venv-speech
+.venv-speech/Scripts/python.exe -m pip install -r requirements-speech.txt
+.venv-speech/Scripts/python.exe prepare_speech.py
+```
+
+最后一步显式下载官方多语言中文底座到 `models/speech/whisper-small`，运行中的健康检查和录音请求不自动下载模型。本次联调环境已安装依赖并准备好该底座，无需重复下载。
+
+之后正常双击“启动意桥.cmd”：本地依赖及底座存在时会自动启动语音侧服务；在“输入与偏好 → 语音识别”选择“通用中文模型”。点击开始录音，可停顿，完成后点击“说完了，识别”，核对转写后再发送。录音时长上限约一分钟，达到上限只停止录音，由用户决定识别或取消。取消、暂停、切换模式均不会发送未确认的录音。识别失败会提示，不会静默改用其他模型。
+
+也可独立运行 `.venv-speech/Scripts/python.exe start_speech.py --port 8788`。`.env` 可配置 `YIQIAO_SPEECH_URL=http://127.0.0.1:8788`、`YIQIAO_SPEECH_MODEL`（通用 CT2 模型目录）、`YIQIAO_SPEECH_ADAPTED_MODEL`（中文构音 CT2 模型目录）；模型目录留空采用默认通用目录，构音目录留空会明确显示未训练。设置 `YIQIAO_SPEECH_AUTOSTART=0` 可关闭自动启动。
+
+接入接口为 `GET /api/speech/config` 和 `POST /api/speech/transcribe?mode=general|dysarthric`，后者使用原始音频请求体，支持 WAV/WebM/Ogg/MP4；模型服务只允许本机访问，解码后统一为 16kHz 单声道，保留停顿，超过60秒拒绝处理而不静默截断。返回的 `confidence=null` 表示未进行置信度校准。
+
+中文训练和对照工具位于 [speech_training](./speech_training/README.md)。需要真实、已授权且逐句标注的中文构音录音，按录音时段划分 train/validation/test；支持从多语言 `openai/whisper-small` 或保留中文词表的 TORGO 检查点继续训练，拒绝 `.en` 英语专用模型。
+要继续使用工作包评测脚本指定的英文构音检查点，可将下方训练命令的 `--base-model` 改为 `kesbeast23/torgo-dysarthric-whisper-small`。工具会实际检查模型配置与中文词表；不满足多语言规格时会拒绝训练，需要使用多语言底座。两条路线都需要中文标注数据，不能仅修改语言参数替代训练。
+
+```powershell
+.venv-speech/Scripts/python.exe -m pip install -r speech_training/requirements.txt
+.venv-speech/Scripts/python.exe -m speech_training validate --manifest speech_data/zh.jsonl
+.venv-speech/Scripts/python.exe -m speech_training train --manifest speech_data/zh.jsonl --base-model openai/whisper-small --output models/speech/zh-hf --device cuda
+.venv-speech/Scripts/python.exe -m speech_training export --checkpoint models/speech/zh-hf --output models/speech/zh-ct2
+.venv-speech/Scripts/python.exe -m speech_training evaluate --manifest speech_data/zh.jsonl --baseline models/speech/whisper-small --adapted models/speech/zh-ct2 --output speech_runs/comparison.json
+```
+
+训练完成且导出后，设置 `YIQIAO_SPEECH_ADAPTED_MODEL=models/speech/zh-ct2` 并重启服务，再在页面选择中文构音适配模型。对照报告比较同一批保留测试音频上的 CER、逐句转写和各说话人统计，不用 Agent 补全结果冒充语音识别精度。示例清单只表示数据格式，不是可用于训练的数据。
+
 ## 测试
 后端：`python -m unittest discover -s tests -p "test_*.py"`
 核心逻辑：`node --test tests/core.test.mjs`
+录音界面：`npm run test:speech`（模拟麦克风和模型，不调用真实模型）。语音解码完整测试使用 `.venv-speech/Scripts/python.exe -m unittest discover -s tests -p "test_*.py"`。
 界面：先 `npm install`，再 `npm run test:ui`。Windows 默认使用已安装的 Edge；其他环境可设置 BROWSER_PATH 或安装 Playwright Chromium。普通测试使用假模型和模拟设备，即使本机已有真实配置，也不调用付费模型。
 
 真实模型联调（显式运行，会产生 API 用量）：配置 `.env` 后执行 `npm run test:live`。它通过真实页面验证二选一澄清、修改提醒、确认后触发、下一需求隔离、朗读任务与手机能力边界，结果和截图保存在 `.test-output/live/`。测试只发送虚构需求；朗读引擎使用模拟实现，不开启摄像头或麦克风，不能代替真实设备验收。

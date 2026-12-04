@@ -1,7 +1,9 @@
-"""Load only the three supported provider settings without logging secrets."""
+"""Load supported model settings without logging secrets."""
 import os
 from pathlib import Path
-KEYS = {'YIQIAO_AGENT_API_KEY', 'YIQIAO_AGENT_BASE_URL', 'YIQIAO_AGENT_MODEL'}
+KEYS = {'YIQIAO_AGENT_API_KEY', 'YIQIAO_AGENT_BASE_URL', 'YIQIAO_AGENT_MODEL',
+        'YIQIAO_SPEECH_URL', 'YIQIAO_SPEECH_MODEL', 'YIQIAO_SPEECH_ADAPTED_MODEL',
+        'YIQIAO_SPEECH_AUTOSTART'}
 def load_env(path: Path):
     if not path.is_file():
         return

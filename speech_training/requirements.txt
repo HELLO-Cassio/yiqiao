@@ -1,0 +1,8 @@
+# Optional training/evaluation environment; not required by the base web app.
+torch>=2.2,<3
+transformers>=4.45,<5
+soundfile>=0.12,<1
+soxr>=0.3,<1
+numpy>=1.26,<3
+ctranslate2>=4.5,<5
+faster-whisper>=1.1,<2

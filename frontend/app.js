@@ -1,4 +1,5 @@
 import { tree, inferLocal, validateReply, confirmedPlan, agentMessages, binaryEye, solveRidge, predictGaze } from './core.mjs';
+import { createSpeechRecorder } from './speech.mjs';
 
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let turn=tree.root,node='root',version=0,history=[],backups=[],busy=false,paused=false,remote=false,active=false,stream=null,controller=null,faceStop=null,recognition=null;
@@ -28,6 +29,7 @@ function resumeTouch(){paused=false;document.body.classList.remove('paused-sessi
 const notice=message=>{$('#notice').textContent=message;};
 function speak(text,force=false){
   if((!force&&!$('#readAloud').checked)||!window.speechSynthesis)return false;
+  if(!force&&speechRecorder.recording())return false;
   speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=.88;
   utterance.onend=()=>{speakingUntil=performance.now()+500;};
   utterance.onerror=event=>{speakingUntil=performance.now()+500;if(!['canceled','interrupted'].includes(event.error))notice('朗读不可用；文字与其他输入仍可使用。');};
@@ -47,6 +49,7 @@ function render(){
  $('#agentStatus').textContent=remote?(agentResponded?'模型代理 · 已响应':'模型已配置 · 待实际响应验证'):'本地演示 · 模型未连接';
  $('#localAgent').hidden=!remote;
  selectedScan=0;highlightScan();
+ speechRecorder.sync();
  if(interacted&&!paused&&!result&&!busy&&!$('#choiceSheet').hidden)speak(`${question}。${plan?turn.summary+'。':''}选项一，${options[0]}。选项二，${options[1]}。`);
 }
 function snapshot(){return {turn:structuredClone(turn),node,history:structuredClone(history),taskStart};}
@@ -143,6 +146,7 @@ function stopCamera(){
  $('#sensorStatus').textContent='摄像头已关闭，触摸与键盘仍可用。';syncMedia();
 }
 function stopMic(){
+ speechRecorder.cancel();
  micVersion++;clearTimeout(voiceRestart);const oldRecognition=recognition;recognition=null;
  try{oldRecognition?.abort();}catch{}
  const old=audioStream;audioStream=null;old?.getTracks().forEach(t=>{t.onended=null;t.stop();});
@@ -174,15 +178,19 @@ function startRecognition(generation){
 }
 async function startMic(){
  if(micPending||audioStream)return;
+ const audioMode=$('#speechMode').value;
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Recognition){$('#micStatus').textContent='当前浏览器不支持语音转写';notice('当前浏览器不支持语音转写，触摸、键盘和摄像头仍可用。');return;}
+ if(audioMode==='browser'&&!Recognition){$('#micStatus').textContent='当前浏览器不支持语音转写';notice('当前浏览器不支持语音转写，触摸、键盘和摄像头仍可用。');return;}
+ if(audioMode!=='browser'&&!speechRecorder.available()){notice('所选中文语音模型尚未就绪，请检查语音设置。');return;}
  micPending=true;$('#micToggle').disabled=true;const generation=++micVersion;
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('media unavailable');
   const granted=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
   if(generation!==micVersion||paused){granted.getTracks().forEach(t=>t.stop());return;}
   audioStream=granted;granted.getTracks().forEach(t=>t.onended=()=>{if(generation===micVersion){stopMic();notice('麦克风连接已结束，其他输入仍可用。');}});
-  $('#micStatus').textContent='麦克风已授权，正在连接转写';syncMedia();startRecognition(generation);
+  syncMedia();
+  if(audioMode==='browser'){$('#micStatus').textContent='麦克风已授权，正在连接转写';startRecognition(generation);}
+  else speechRecorder.start(granted);
  }catch{if(generation===micVersion){$('#micStatus').textContent='麦克风未开启';notice('麦克风未开启，请检查设备或授权。也可以继续选择和打字。');}}
  finally{micPending=false;$('#micToggle').disabled=false;syncMedia();}
 }
@@ -345,6 +353,7 @@ $('#faceMode').onchange=()=>{faceState={key:null,since:0,spent:false};faceArmed=
 $('#contrast').onchange=()=>document.documentElement.classList.toggle('high-contrast',$('#contrast').checked);
 $('#localAgent').onclick=()=>{requestController?.abort();version++;busy=false;remote=false;beginTask();node='root';reveal();update(tree.root);$('#settingsDialog').close();notice('已切换本地固定需求树，对话记录仍保留。');};
 $('#readAloud').onchange=()=>{if(!$('#readAloud').checked)window.speechSynthesis?.cancel();};
+$('#speechMode').onchange=()=>{stopMic();speechRecorder.sync();notice($('#speechMode').value==='browser'?'已切换浏览器语音输入。':'已切换中文录音识别；说完后手动结束，核对转写后再发送。');};
 for(const modal of document.querySelectorAll('dialog'))modal.addEventListener('close',()=>{eyeState={};eyeReadyAt=performance.now()+1800;faceArmed=false;});
 document.addEventListener('keydown',event=>{
  if($('#settingsDialog').open||$('#historyDialog').open)return;
@@ -357,5 +366,11 @@ document.addEventListener('keydown',event=>{
 window.addEventListener('resize',()=>{gazeModel=null;$('#gazeCursor').hidden=true;if(calibration)cancelCalibration();if($('#eyeMode').value==='gaze'){$('#eyeMode').value='system';notice('屏幕尺寸改变，请重新校准注视位置。');}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.addEventListener('pagehide',()=>{stopMedia();for(const timer of reminders.values())clearTimeout(timer);});
+const speechRecorder=createSpeechRecorder({
+ mode:()=>$('#speechMode').value,paused:()=>paused,busy:()=>busy,
+ startMic:()=>{resumeTouch();startMic();},
+ releaseMic:()=>{micVersion++;const old=audioStream;audioStream=null;old?.getTracks().forEach(track=>{track.onended=null;track.stop();});syncMedia();},
+ onUse:text=>{$('#requestText').value=text;$('#requestText').focus();},
+});
 render();syncMedia();
 fetch('/api/agent/config').then(r=>r.ok?r.json():null).then(config=>{if(config?.available){remote=true;$('#agentStatus').textContent='模型已配置 · 待实际响应验证';$('#localAgent').hidden=false;}}).catch(()=>{});

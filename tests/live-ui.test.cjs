@@ -14,7 +14,7 @@ let server,browser;
 const results=[],turns=[];
 function check(name,value){assert.ok(value,name);results.push(name);}
 async function startServer(){
- server=spawn(process.env.PYTHON||'python',['-u','start.py','--no-browser','--port','0'],{cwd,stdio:['ignore','pipe','ignore']});
+ server=spawn(process.env.PYTHON||'python',['-u','start.py','--no-browser','--port','0'],{cwd,env:{...process.env,YIQIAO_SPEECH_AUTOSTART:'0'},stdio:['ignore','pipe','ignore']});
  return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(new Error('Local server startup timed out')),10000);
   let output='';

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'..','.test-output'),out=path.join(root,'screenshots');fs.mkdirSync(out,{recursive:true});
 const {spawn}=require('node:child_process');let server,browser;
 async function startServer(){
- server=spawn(process.env.PYTHON||'python',['-u','start.py','--no-browser','--port','0'],{cwd:path.resolve(__dirname,'..'),env:{...process.env,YIQIAO_AGENT_API_KEY:'',YIQIAO_AGENT_BASE_URL:'',YIQIAO_AGENT_MODEL:''},stdio:['ignore','pipe','pipe']});
+ server=spawn(process.env.PYTHON||'python',['-u','start.py','--no-browser','--port','0'],{cwd:path.resolve(__dirname,'..'),env:{...process.env,YIQIAO_AGENT_API_KEY:'',YIQIAO_AGENT_BASE_URL:'',YIQIAO_AGENT_MODEL:'',YIQIAO_SPEECH_AUTOSTART:'0'},stdio:['ignore','pipe','pipe']});
  return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Server startup timeout')),10000);let buf='';
  server.on('error',e=>{clearTimeout(timer);reject(e)});server.on('exit',c=>{clearTimeout(timer);reject(new Error('Server stopped: '+c))});
  server.stdout.on('data',data=>{buf+=data;const m=buf.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0])}});

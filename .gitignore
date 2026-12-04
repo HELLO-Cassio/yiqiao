@@ -4,3 +4,8 @@ __pycache__/
 node_modules/
 .test-output/
 *.log
+构音识别工作包/
+.venv-speech/
+models/
+speech_data/
+speech_runs/
