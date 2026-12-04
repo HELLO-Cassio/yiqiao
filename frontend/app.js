@@ -3,6 +3,7 @@ import { tree, inferLocal, validateReply, confirmedPlan, agentMessages, binaryEy
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let turn=tree.root,node='root',version=0,history=[],backups=[],busy=false,paused=false,remote=false,active=false,stream=null,controller=null,faceStop=null,recognition=null;
 let lastInput=-Infinity,selectedScan=0,scanTimer=null,voiceRestart=null,eyeState={},eyeReadyAt=0,baselineSince=0,faceState={key:null,since:0,spent:false},faceArmed=false,gazeNeedsExit=true,gazeModel=null,gazeHold={index:null,since:0},gateHintAt=0,gazeExitSince=0,requestController=null,sensorVersion=0,speakingUntil=0;
+const gazeHint=t=>{const el=$('#gazeHint');if(!el)return;if(t){el.textContent=t;el.hidden=false;}else el.hidden=true;};
 let calibration=null,calibrationTimer=null,reminders=new Map(),executed=new Set();
 let longClosureSince=null;
 let interacted=false,audioStream=null,micVersion=0,cameraPending=false,micPending=false;
@@ -33,7 +34,7 @@ function speak(text,force=false){
   speechSynthesis.speak(utterance);return true;
 }
 function render(){
- eyeState={};eyeReadyAt=performance.now()+1800;faceState={key:null,since:0,spent:false};faceArmed=false;gazeNeedsExit=true;gazeExitSince=0;gazeHold={index:null,since:0};
+ eyeState={};eyeReadyAt=performance.now()+1800;faceState={key:null,since:0,spent:false};faceArmed=false;gazeNeedsExit=true;gazeExitSince=0;gazeHold={index:null,since:0};gazeHint($('#eyeMode')?.value==='gaze'?'注视选项停留 1.5 秒即可选择':'');
  document.body.classList.toggle('busy',busy);
  const result=!requestFailed&&turn.kind==='result',plan=!requestFailed&&turn.kind==='plan';
  const question=requestFailed?'刚才没有完成，要再试一次吗？':result?'这次需求的结果':plan?'是这个意思吗？':turn.question;
@@ -229,7 +230,8 @@ function processFrame(frame){
   if(calibration){calibration.frames.push(frame);return;}
   if(!interacted||$('#choiceSheet').hidden||!$('#option0')||busy||frame.now<eyeReadyAt){
     if($('#calibration').hidden&&frame.now-gateHintAt>1500){gateHintAt=frame.now;
-      $('#sensorStatus').textContent=!interacted?'眼动已校准：说出第一句话后，视线选择自动启用。':busy?'正在思考，请稍候。':'先进行一次表达，出现选项后即可用视线选择。';
+      const msg=!interacted?'眼动已校准：说出第一句话后，视线选择自动启用。':busy?'正在思考，请稍候。':'先进行一次表达，出现选项后即可用视线选择。';
+      $('#sensorStatus').textContent=msg;gazeHint($('#eyeMode').value==='gaze'?msg:'');
     }
     return;
   }
@@ -251,9 +253,9 @@ function processFrame(frame){
     if(gazeNeedsExit){
       if(!gazeExitSince)gazeExitSince=frame.now;
       if(frame.now-gazeExitSince>2500){gazeNeedsExit=false;gazeExitSince=0;}
-      else{$('#sensorStatus').textContent='请先将视线移开选项再回看；或保持注视 2.5 秒直接确认。';return;}
+      else{const m='请先将视线移开选项再回看；或保持注视 2.5 秒直接确认。';$('#sensorStatus').textContent=m;gazeHint(m);return;}
     }
-    if(speaking){gazeHold={index:null,since:0};$('#sensorStatus').textContent='正在朗读，先看准选项；朗读结束后停留 1.5 秒即可选择。';return;}
+    if(speaking){gazeHold={index:null,since:0};const m='正在朗读，先看准选项；朗读结束后停留 1.5 秒即可选择。';$('#sensorStatus').textContent=m;gazeHint(m);return;}
     if(gazeHold.index!==index)gazeHold={index,since:frame.now};
     else if(frame.now-gazeHold.since>1500){gazeHold={index:null,since:0};choose(index,'校准后的注视停留',version);}
   }
