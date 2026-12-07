@@ -308,7 +308,7 @@ function calibrationStep(){
       const model=fullOk?calibration.model:irisOk?calibration.modelIris:null;
       cancelCalibration();gazeModel=model;$('#eyeMode').value=model?'gaze':'system';
       if(model){gazeNeedsExit=false;storeGazeModel(model);}else storeGazeModel(null);
-      notice(model?(fullOk?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'校准通过（基础虹膜模式）：视线模型特征本次未达标，已自动用虹膜特征补位，精度可能稍低。'):'独立验证未通过，未启用视线点击；已关闭网页眼部选择。');return;
+      notice(model?(fullOk?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'校准通过（基础虹膜模式）：视线模型特征本次未达标，已自动用虹膜特征补位，精度可能稍低。'):`独立验证未通过（全模型误差 ${calibration.validation.map(e=>Number.isFinite(e)?e.toFixed(2):'∞').join('/')}，虹膜 ${calibration.validationIris.map(e=>Number.isFinite(e)?e.toFixed(2):'∞').join('/')}，阈值0.18）；已关闭网页眼部选择。`);return;
     }
     calibrationStep();
   },2400);
