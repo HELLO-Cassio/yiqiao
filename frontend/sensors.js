@@ -8,15 +8,19 @@ export async function observeFace(video, stream, onFrame, status, signal) {
   let ortSession=null, ortLoading=false;
   let gazeInFlight=false, latestGaze=null, gazeMisses=0, gazeErrShown=false;
   let patchCanvas={v:null};
-  const stop=()=>{stopped=true;cancelAnimationFrame(raf);detector?.close();detector=null;};
+  const stop=()=>{stopped=true;cancelAnimationFrame(raf);detector?.close();detector=null;sharedDetector=null;};
   signal.addEventListener('abort',stop,{once:true});
   const check=()=>{if(signal.aborted){stop();throw new DOMException('Cancelled','AbortError');}};
   try {
     check();video.srcObject=stream;await video.play();check();
-    status('下载本地眼部与表情检测组件…');
-    const {FaceLandmarker,FilesetResolver}=await import('/vendor/mediapipe/vision_bundle.mjs');check();
-    const files=await FilesetResolver.forVisionTasks('/vendor/mediapipe/wasm');check();
-    detector=await FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'/vendor/facemodel/face_landmarker.task'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});check();
+    if(sharedDetector){detector=sharedDetector;status('眼部与表情通道已连接，正在建立双眼可见性。');}
+    else{
+      status('下载本地眼部与表情检测组件…');
+      const {FaceLandmarker,FilesetResolver}=await import('/vendor/mediapipe/vision_bundle.mjs');check();
+      const files=await FilesetResolver.forVisionTasks('/vendor/mediapipe/wasm');check();
+      detector=await FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'/vendor/facemodel/face_landmarker.task'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});check();
+      sharedDetector=detector;
+    }
     status('眼部与表情通道已连接，正在建立双眼可见性。');
     // Gaze model: background load; legacy channels start immediately regardless.
     loadGazeModel(message=>{if(!stopped)status(message);}).then(s=>{ortSession=s;if(s)status('视线估计模型已连接：校准后可提升注视精度。');}).catch(()=>{});
@@ -57,16 +61,23 @@ export async function observeFace(video, stream, onFrame, status, signal) {
 // ---- Mingmou gaze model support ----
 const GAZE_MODEL_URL='/models/mingmou_gaze.onnx';
 let ortLib=null; // onnxruntime-web module, kept at module scope for inferGaze
+let sharedDetector=null; // FaceLandmarker is expensive to build; reuse across camera sessions
+let sharedOrt=null;      // shared gaze ONNX session (memoized promise)
 
 async function loadGazeModel(status){
-  try{
+  if(sharedOrt)return sharedOrt;
+  sharedOrt=(async()=>{
     ortLib=await import('/vendor/ort/ort.min.mjs?v=2');
     ortLib.env.wasm.wasmPaths={mjs:'/vendor/ort/ort-wasm-simd-threaded.mjs?v=2',wasm:'/vendor/ort/ort-wasm-simd-threaded.wasm?v=2'}; // exact versioned URLs defeat stale cached 404s
     ortLib.env.wasm.numThreads=1; // single-threaded: the local dev server sends no COOP/COEP headers
     const session=await ortLib.InferenceSession.create(GAZE_MODEL_URL,{executionProviders:['wasm']});
     status('视线模型加载完成，校准后可提升注视精度。');
     return session;
+  })();
+  try{
+    return await sharedOrt;
   }catch{
+    sharedOrt=null; // allow retry on next camera start
     status('视线模型未加载，使用基础眼部通道。');
     return null;
   }
