@@ -1,11 +1,10 @@
-import { tree, inferLocal, validateReply, confirmedPlan, agentMessages, binaryEye, solveRidge, predictGaze } from './core.mjs';
+import { tree, inferLocal, validateReply, confirmedPlan, agentMessages, eyeSide, gazeDwell, solveRidge, predictGaze } from './core.mjs';
 
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let turn=tree.root,node='root',version=0,history=[],backups=[],busy=false,paused=false,remote=false,active=false,stream=null,controller=null,faceStop=null,recognition=null;
-let lastInput=-Infinity,selectedScan=0,scanTimer=null,voiceRestart=null,eyeState={},eyeReadyAt=0,baselineSince=0,faceState={key:null,since:0,spent:false},faceArmed=false,gazeNeedsExit=true,gazeModel=null,gazeHold={index:null,since:0},gateHintAt=0,gazeExitSince=0,requestController=null,sensorVersion=0,speakingUntil=0;
+let lastInput=-Infinity,selectedScan=0,scanTimer=null,voiceRestart=null,eyeReadyAt=0,baselineSince=0,faceState={key:null,since:0,spent:false},faceArmed=false,blockedGazeIndex=null,gazeModel=null,gazeHold={index:null,since:0},gateHintAt=0,requestController=null,sensorVersion=0,speakingUntil=0;
 const gazeHint=t=>{const el=$('#gazeHint');if(!el)return;if(t){el.textContent=t;el.hidden=false;}else el.hidden=true;};
 let calibration=null,calibrationTimer=null,reminders=new Map(),executed=new Set();
-let longClosureSince=null;
 let interacted=false,audioStream=null,micVersion=0,cameraPending=false,micPending=false;
 let agentResponded=false;
 let taskStart=0,requestFailed=false,pendingPayload=null;
@@ -34,7 +33,7 @@ function speak(text,force=false){
   speechSynthesis.speak(utterance);return true;
 }
 function render(){
- eyeState={};eyeReadyAt=performance.now()+1800;faceState={key:null,since:0,spent:false};faceArmed=false;gazeNeedsExit=true;gazeExitSince=0;gazeHold={index:null,since:0};gazeHint($('#eyeMode')?.value==='gaze'?'注视选项停留 1.5 秒即可选择':'');
+ eyeReadyAt=performance.now()+1800;faceState={key:null,since:0,spent:false};faceArmed=false;gazeHold={index:null,since:0};gazeHint(stream?($('#eyeMode').value==='quick'?'向左看选 1，向右看选 2。':$('#eyeMode').value==='gaze'?'看着要选的按钮 1.5 秒。':''):'');
  document.body.classList.toggle('busy',busy);
  const result=!requestFailed&&turn.kind==='result',plan=!requestFailed&&turn.kind==='plan';
  const question=requestFailed?'刚才没有完成，要再试一次吗？':result?'这次需求的结果':plan?'是这个意思吗？':turn.question;
@@ -138,8 +137,9 @@ async function submit(text,source){
 function stopCamera(){
  sensorVersion++;controller?.abort();faceStop?.();faceStop=null;
  const old=stream;stream=null;old?.getTracks().forEach(t=>{t.onended=null;t.stop();});
- $('#preview').srcObject=null;baselineSince=0;longClosureSince=null;gazeModel=null;
- gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;cancelCalibration();
+ $('#preview').srcObject=null;baselineSince=0;blockedGazeIndex=null;gazeModel=null;
+ gazeHold={index:null,since:0};gazeHint('');$('#gazeCursor').hidden=true;cancelCalibration();
+ if($('#eyeMode').value==='gaze')$('#eyeMode').value='quick';
  $('#sensorStatus').textContent='摄像头已关闭，触摸与键盘仍可用。';syncMedia();
 }
 function stopMic(){
@@ -196,6 +196,10 @@ async function startCamera(){
   stream=granted;controller=new AbortController();$('#preview').srcObject=granted;await $('#preview').play();syncMedia();
   granted.getTracks().forEach(t=>t.onended=()=>{if(generation===sensorVersion){stopCamera();notice('摄像头连接已结束，其他输入仍可用。');}});
   $('#sensorStatus').textContent='摄像头预览已开启，画面不上传。';
+  if($('#eyeMode').value==='quick'){
+    if($('#choiceSheet').hidden){reveal();render();}
+    gazeHint('正在启动左右眼动：左看选 1，右看选 2。');
+  }
   if($('#eyeMode').value!=='system'||$('#faceMode').value==='on')await startDetector(generation);
  }catch{if(generation===sensorVersion){if(stream)stopCamera();notice('摄像头未开启，请检查设备或授权。语音、触摸和键盘可继续使用。');}}
  finally{cameraPending=false;$('#cameraToggle').disabled=false;syncMedia();}
@@ -208,7 +212,7 @@ async function startDetector(generation=sensorVersion){
   const {observeFace}=await import('./sensors.js');if(generation!==sensorVersion)return;
   const stop=await observeFace($('#preview'),stream,processFrame,message=>{if(generation===sensorVersion)$('#sensorStatus').textContent=message;},controller.signal);
   if(generation!==sensorVersion){stop();return;}faceStop=stop;
- }catch{if(generation===sensorVersion){$('#sensorStatus').textContent='预览可用，眼部组件未连接；可稍后重试。';notice('摄像头预览正常；眼部识别组件尚未连接，暂用触摸、语音或键盘。');}}
+ }catch{if(generation===sensorVersion){gazeHint('眼部组件未连接，请检查网络后重新开启摄像头。');$('#sensorStatus').textContent='预览可用，眼部组件未连接；可稍后重试。';notice('摄像头预览正常；眼部识别组件尚未连接，暂用触摸、语音或键盘。');}}
  finally{detectorPending=false;}
 }
 async function startMedia(audio=true,video=true){
@@ -217,47 +221,72 @@ async function startMedia(audio=true,video=true){
  await Promise.allSettled([audio?startMic():Promise.resolve(),video?startCamera():Promise.resolve()]);
  $('#sessionToggle').disabled=false;syncMedia();
 }
+function showGazeReport(message){
+  const el=$('#gazeReport');el.textContent=message;el.hidden=!message;
+}
+function calibrationLabel(i){return i<9?'校准点 '+(i+1)+'/9':'验证点 '+(i-8)+'/3';}
 function processFrame(frame){
   if(paused||$('#settingsDialog').open||$('#historyDialog').open)return;
-  if($('#eyeMode').value!=='system'&&frame.eyes==='closed'){longClosureSince??=frame.now;if(frame.now-longClosureSince>=4000){pause();return;}}
-  else longClosureSince=null;
+  if(calibration && frame.now-calibration.start>=900){
+    const q=calibration.quality;
+    q.total++;
+    if(frame.eyes==='lost')q.lost++;
+    else if(frame.eyes!=='open')q.notOpen++;
+    else if(!frame.features)q.noIris++;
+  }
   if(frame.eyes==='lost'){
-    baselineSince=0;eyeState={};faceState={key:null,since:0,spent:false};gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;
+    for(const el of document.querySelectorAll('.option.target-focus'))el.classList.remove('target-focus');
+    if(!calibration && $('#eyeMode').value!=='system')gazeHint('双眼追踪丢失，未计时。');baselineSince=0;faceState={key:null,since:0,spent:false};gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;
     $('#sensorStatus').textContent='双眼追踪丢失：已停止接收眼部和表情选择；恢复后重新稳定 2 秒。';return;
   }
   if(!baselineSince)baselineSince=frame.now;
   if(frame.now-baselineSince<2000)return;
   if(calibration){calibration.frames.push(frame);return;}
   if(!interacted||$('#choiceSheet').hidden||!$('#option0')||busy||frame.now<eyeReadyAt){
+    gazeHold={index:null,since:0};
     if($('#calibration').hidden&&frame.now-gateHintAt>1500){gateHintAt=frame.now;
-      const msg=!interacted?'眼动已校准：说出第一句话后，视线选择自动启用。':busy?'正在思考，请稍候。':'先进行一次表达，出现选项后即可用视线选择。';
-      $('#sensorStatus').textContent=msg;gazeHint($('#eyeMode').value==='gaze'?msg:'');
+      const msg=$('#eyeMode').value==='quick'?(busy?'正在处理，请稍候。':'免校准模式已开启；请打开选项并等待按钮就绪。'):!gazeModel?'注视点击未启用，请先完成校准。':!interacted?'已校准，请打开「用选项表达」。':busy?'正在思考，请稍候。':'先进行一次表达，出现选项后即可用视线选择。';
+      $('#sensorStatus').textContent=msg;gazeHint($('#eyeMode').value!=='system'?msg:'');
     }
     return;
   }
   const mode=$('#eyeMode').value;
-  if(mode==='binary'){
-    if(window.speechSynthesis?.speaking||frame.now<speakingUntil)return;
-    eyeState=binaryEye(eyeState,frame.eyes,frame.now,version);
-    $('#sensorStatus').textContent=eyeState.phase==='ready'?'已准备选择：睁眼保持 2 秒选 1；闭眼保持 1.2 秒选 2。':'每一轮先主动闭眼约 1 秒再睁开，准备选择；阅读时睁眼不会直接选中。';
-    if(eyeState.pick!==null&&eyeState.pick!==undefined)choose(eyeState.pick,'眼部二选一',version);
-  }
-  if(mode==='gaze'){
+  if(mode==='quick'||mode==='gaze'){
     const speaking=!!window.speechSynthesis?.speaking||frame.now<speakingUntil;
-    const point=frame.eyes==='open'?predictGaze(gazeModel,frame.features):null;
-    if(!point||point.x<0||point.x>1||point.y<0||point.y>1){gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;return;}
-    const x=point.x*innerWidth,y=point.y*innerHeight,cursor=$('#gazeCursor');cursor.hidden=false;cursor.style.setProperty('--cursor-x',`${x}px`);cursor.style.setProperty('--cursor-y',`${y}px`);
-    const index=[0,1].find(i=>{const r=$(`#option${i}`).getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});
-    for(let i=0;i<2;i++)$(`#option${i}`).classList.toggle('target-focus',i===index);
-    if(index===undefined){gazeNeedsExit=false;gazeExitSince=0;gazeHold={index:null,since:0};return;}
-    if(gazeNeedsExit){
-      if(!gazeExitSince)gazeExitSince=frame.now;
-      if(frame.now-gazeExitSince>2500){gazeNeedsExit=false;gazeExitSince=0;}
-      else{const m='请先将视线移开选项再回看；或保持注视 2.5 秒直接确认。';$('#sensorStatus').textContent=m;gazeHint(m);return;}
+    const cursor=$('#gazeCursor'),quick=mode==='quick',holdMs=quick?650:1500;
+    let index,valid=false;
+    if(quick){
+      cursor.hidden=true;
+      const side=frame.eyes==='open'?eyeSide(frame.features):null;
+      valid=side!==null;
+      if(side===0||side===1)index=side;
+    }else{
+      const point=frame.eyes==='open'?predictGaze(gazeModel,frame.features):null;
+      valid=!!point && point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1;
+      cursor.hidden=!valid;
+      if(valid){
+        const x=point.x*innerWidth,y=point.y*innerHeight;
+        cursor.style.setProperty('--cursor-x',x+'px');cursor.style.setProperty('--cursor-y',y+'px');
+        index=[0,1].find(i=>{const r=$('#option'+i).getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});
+      }
     }
-    if(speaking){gazeHold={index:null,since:0};const m='正在朗读，先看准选项；朗读结束后停留 1.5 秒即可选择。';$('#sensorStatus').textContent=m;gazeHint(m);return;}
-    if(gazeHold.index!==index)gazeHold={index,since:frame.now};
-    else if(frame.now-gazeHold.since>1500){gazeHold={index:null,since:0};choose(index,'校准后的注视停留',version);}
+    if(!valid){
+      for(const el of document.querySelectorAll('.option.target-focus'))el.classList.remove('target-focus');
+      gazeHint('未识别到有效眼动，未计时。');gazeHold={index:null,since:0};return;
+    }
+    for(let i=0;i<2;i++)$(`#option${i}`).classList.toggle('target-focus',i===index);
+    if(index!==blockedGazeIndex)blockedGazeIndex=null;
+    if(index===undefined || speaking || blockedGazeIndex!==null){
+      gazeHold={index:null,since:0};
+      gazeHint(speaking?'正在朗读，结束后开始计时。':blockedGazeIndex!==null?'已选中。请看向另一项，或移开后再看。':mode==='quick'?'向左看选 1，向右看选 2；看中间不选。':'请看向要选择的按钮。');
+      return;
+    }
+    gazeHold=gazeDwell(gazeHold,index,frame.now,holdMs);
+    gazeHint('正在看选项 '+(index+1)+' · '+Math.min(100,Math.floor((frame.now-gazeHold.since)*100/holdMs))+'%');
+    if(gazeHold.pick!==null){
+      blockedGazeIndex=index;gazeHold={index:null,since:0};
+      choose(index,mode==='quick'?'左右眼动选择':'校准后的注视停留',version);
+    }
   }
   if($('#faceMode').value==='on'){
     if(window.speechSynthesis?.speaking||frame.now<speakingUntil)return;
@@ -273,33 +302,52 @@ function cancelCalibration(){clearTimeout(calibrationTimer);calibration=null;$('
 function beginCalibration(){
   if(!active||!stream?.getVideoTracks().length){$('#eyeMode').value='system';notice('请先开启摄像头，再校准注视位置。');return;}
   if(!baselineSince||performance.now()-baselineSince<2000){$('#eyeMode').value='system';notice('请等待双眼稳定可见，再开始校准。');return;}
-  gazeModel=null;calibration={index:0,frames:[],samples:[],validation:[],model:null};$('#calibration').hidden=false;$('#cancelCalibration').focus();calibrationStep();
+  showGazeReport('');gazeHint('');gazeModel=null;calibration={index:0,frames:[],samples:[],validation:[],model:null};$('#calibration').hidden=false;$('#cancelCalibration').focus();calibrationStep();
 }
 function calibrationStep(){
   if(!calibration)return;
   const point=calibrationPoints[calibration.index];calibration.frames=[];
   $('#calibrationDot').style.setProperty('--dot-x',point[0]);$('#calibrationDot').style.setProperty('--dot-y',point[1]);
   $('#calibrationTitle').textContent=calibration.index<9?`跟随圆点 · 校准 ${calibration.index+1}/9`:`继续看圆点 · 独立验证 ${calibration.index-8}/3`;
-  const start=performance.now();
-  calibrationTimer=setTimeout(()=>{
+  const start=performance.now();calibration.start=start;
+  calibration.quality={total:0,lost:0,notOpen:0,noIris:0};
+  $('#calibrationQuality').textContent='先看稳圆点，随后采样。';
+  function collect(){
+
     if(!calibration)return;
     const frames=calibration.frames.filter(f=>f.now-start>900&&f.eyes==='open'&&f.features?.every(Number.isFinite));
-    if(frames.length<10){cancelCalibration();$('#eyeMode').value='system';notice('视线校准未通过：有效样本不足。已关闭网页眼部选择，可重新校准。');return;}
+    const elapsed=performance.now()-start,q=calibration.quality,label=calibrationLabel(calibration.index);
+    $('#calibrationQuality').textContent='有效帧 '+frames.length+'/10（至少）；请继续看当前圆点。';
+    if(elapsed<2400 || (frames.length<10 && elapsed<6200)){
+      calibrationTimer=setTimeout(collect,250);return;
+    }
+    if(frames.length<10){
+      const summary=label+'：有效帧 '+frames.length+'/10；共收到 '+q.total+' 帧，追踪丢失 '+q.lost+'，闭眼或不确定 '+q.notOpen+'，缺少虹膜 '+q.noIris+'。';
+      cancelCalibration();$('#eyeMode').value='system';gazeHint('');showGazeReport('校准诊断｜'+summary);
+      notice('采样不足，未启用点击。');return;
+    }
     if(calibration.index<9){calibration.samples.push(...frames.map(f=>({features:f.features,target:point})));}
     else{
-      const errors=frames.map(f=>{const p=predictGaze(calibration.model,f.features);return p?Math.hypot(p.x-point[0],p.y-point[1]):Infinity;});
-      calibration.validation.push(errors.reduce((a,b)=>a+b,0)/errors.length);
+      const delta=frames.map(f=>predictGaze(calibration.model,f.features))
+        .map(p=>p?[p.x-point[0],p.y-point[1]]:[Infinity,Infinity]);
+      const mean=fn=>delta.reduce((v,d)=>v+fn(d),0)/delta.length;
+      calibration.validation.push({error:mean(([x,y])=>Math.hypot(x,y)),n:frames.length,
+        px:Math.round(mean(([x,y])=>Math.hypot(x*innerWidth,y*innerHeight)))});
+
     }
     calibration.index++;
-    if(calibration.index===9){try{calibration.model={x:solveRidge(calibration.samples,0),y:solveRidge(calibration.samples,1)};}catch{cancelCalibration();notice('无法建立视线映射，请重新校准或使用睁闭眼选择。');return;}}
+    if(calibration.index===9){try{calibration.model={x:solveRidge(calibration.samples,0),y:solveRidge(calibration.samples,1)};}catch{cancelCalibration();$('#eyeMode').value='system';notice('未建立视线映射，请保持头部稳定后重新校准。');return;}}
     if(calibration.index===calibrationPoints.length){
-      const passed=calibration.validation.every(error=>error<.18),model=calibration.model;
+      const results=calibration.validation,passed=results.every(v=>v.error<.18),model=calibration.model;
+      const details=results.map((v,i)=>'点'+(i+1)+' '+(v.error<.18?'通过':'未过')+'：平均偏差 '+v.px+'px（'+v.n+' 帧，归一化 '+v.error.toFixed(3)+'）');
+      showGazeReport('校准诊断｜'+details.join('；')+'。每点归一化误差须小于 0.18。');gazeHint('');
       cancelCalibration();gazeModel=passed?model:null;$('#eyeMode').value=passed?'gaze':'system';
-      if(passed)gazeNeedsExit=false;
-      notice(passed?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'独立验证未通过，未启用视线点击；已关闭网页眼部选择。');return;
+      if(passed)blockedGazeIndex=null;
+      notice(passed?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'独立验证未通过，未启用视线点击；可在设置中选「左右眼动」直接使用。');return;
     }
     calibrationStep();
-  },2400);
+  }
+  calibrationTimer=setTimeout(collect,1000);
 }
 document.addEventListener('click',event=>{
  const option=event.target.closest('[data-choice]');if(option)choose(Number(option.dataset.choice),'触摸 / 系统辅助点击',version);
@@ -337,15 +385,17 @@ $('#calibrate').onclick=async()=>{
 $('#cancelCalibration').onclick=()=>{cancelCalibration();$('#eyeMode').value='system';notice('已取消校准，当前需求保留。');};
 $('#scan').onchange=startScan;
 $('#eyeMode').onchange=async()=>{
- eyeState={};gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;
+ blockedGazeIndex=null;gazeHint('');for(const el of document.querySelectorAll('.option.target-focus'))el.classList.remove('target-focus');
+ if($('#eyeMode').value==='quick'){showGazeReport('');notice('已选择左右眼动。向左看选 1，向右看选 2，保持约 0.65 秒。');}
+ gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;
  if($('#eyeMode').value!=='system'&&stream)await startDetector();
- if($('#eyeMode').value==='gaze'&&!gazeModel)notice('请点击“校准注视位置”，完成校准后再使用。');
+ if($('#eyeMode').value==='gaze'&&!gazeModel)notice('请选择「个人校准」，或切回「左右眼动」直接使用。');
 };
 $('#faceMode').onchange=()=>{faceState={key:null,since:0,spent:false};faceArmed=false;if($('#faceMode').value==='on'&&stream)startDetector();};
 $('#contrast').onchange=()=>document.documentElement.classList.toggle('high-contrast',$('#contrast').checked);
 $('#localAgent').onclick=()=>{requestController?.abort();version++;busy=false;remote=false;beginTask();node='root';reveal();update(tree.root);$('#settingsDialog').close();notice('已切换本地固定需求树，对话记录仍保留。');};
 $('#readAloud').onchange=()=>{if(!$('#readAloud').checked)window.speechSynthesis?.cancel();};
-for(const modal of document.querySelectorAll('dialog'))modal.addEventListener('close',()=>{eyeState={};eyeReadyAt=performance.now()+1800;faceArmed=false;});
+for(const modal of document.querySelectorAll('dialog'))modal.addEventListener('close',()=>{gazeHold={index:null,since:0};eyeReadyAt=performance.now()+1800;faceArmed=false;});
 document.addEventListener('keydown',event=>{
  if($('#settingsDialog').open||$('#historyDialog').open)return;
  if(calibration){if(event.key==='Tab'){event.preventDefault();$('#cancelCalibration').focus();}if(event.key==='Escape'){$('#cancelCalibration').click();}return;}

@@ -62,10 +62,60 @@ const c3=await b.newContext({viewport:{width:390,height:844}});await c3.addInitS
  window.speechSynthesis.speak=()=>{};window.speechSynthesis.cancel=()=>{};window.fakeTracks=[];
  class SR {start(){this.onstart?.()}abort(){this.onend?.()}}window.SpeechRecognition=SR;
  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async req=>{
-  if(req.video){const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const x=canvas.getContext('2d');x.fillStyle='#82977d';x.fillRect(0,0,640,480);x.fillStyle='#f2f5eb';x.font='26px sans-serif';x.fillText('TEST CAMERA',210,240);const st=canvas.captureStream(1);window.fakeTracks.push(...st.getTracks());return st;}
+  if(req.video){const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const x=canvas.getContext('2d');x.fillStyle='#82977d';x.fillRect(0,0,640,480);x.fillStyle='#f2f5eb';x.font='26px sans-serif';x.fillText('TEST CAMERA',210,240);setInterval(()=>x.fillRect(0,0,1,1),40);const st=canvas.captureStream(25);window.fakeTracks.push(...st.getTracks());return st;}
   let track={readyState:'live',onended:null,stop(){this.readyState='ended'}};window.fakeTracks.push(track);return {getTracks:()=>[track],getAudioTracks:()=>[track]};
  }});
-});const f=await c3.newPage();f.on('pageerror',e=>errors.push(e.message));await f.goto(url);await f.locator('#cameraToggle').click();await f.waitForSelector('.camera-orbit.live');check('live video fills camera circle',await f.locator('#preview').isVisible());await f.locator('#micToggle').click();await f.waitForTimeout(100);check('camera and microphone can coexist',await f.locator('#cameraToggle').getAttribute('aria-pressed')==='true'&&await f.locator('#micToggle').getAttribute('aria-pressed')==='true');
+});const f=await c3.newPage();f.on('pageerror',e=>errors.push(e.message));// Exercise the real sensor loop, calibration, hit testing and dwell with synthetic landmarks.
+// Only the MediaPipe module is replaced: no network model or physical camera is needed.
+await f.setViewportSize({width:1440,height:960});
+await f.route('**/vision_bundle.mjs',route=>route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:`
+export const FilesetResolver={forVisionTasks:async()=>({})};
+export const FaceLandmarker={createFromOptions:async()=>({close(){},detectForVideo(){
+  let x=.5,y=.5;
+  if(!document.querySelector('#calibration').hidden){
+    const r=document.querySelector('#calibrationDot').getBoundingClientRect();x=(r.left+r.width/2)/innerWidth;y=(r.top+r.height/2)/innerHeight;
+    if(window.fixtureBad && document.querySelector("#calibrationTitle").textContent.includes("独立验证"))x+=.32;
+  }else if(window.fixtureTarget!=null){
+    const r=document.querySelector('#option'+window.fixtureTarget).getBoundingClientRect();x=(r.left+r.width/2)/innerWidth;y=(r.top+r.height/2)/innerHeight;
+  }
+  const quick=document.querySelector('#eyeMode').value==='quick'&&document.querySelector('#calibration').hidden;
+  const side=window.fixtureTarget===0?.075:window.fixtureTarget===1?-.075:0;
+  const face=Array(478);
+  for(const [a,b,i,c] of [[33,133,468,.3],[362,263,473,.7]]){
+    face[a]={x:c-.05,y:.4};face[b]={x:c+.05,y:.4};face[i]={x:c+(quick?side:(.5-x)/4.5)*.1,y:.4+(quick?.12:(y-.45)/6)*.1};
+  }
+  const categories=['eyeBlinkLeft','eyeBlinkRight'].map(categoryName=>({categoryName,score:window.fixtureClosed?1:0}));
+  return {faceLandmarks:[face],faceBlendshapes:[{categories}]};
+}})};
+`}));
+await f.goto(url);await f.locator('#cameraToggle').click();await f.waitForSelector('.camera-orbit.live');check('live video fills camera circle',await f.locator('#preview').isVisible());await f.locator('#micToggle').click();await f.waitForTimeout(100);check('camera and microphone can coexist',await f.locator('#cameraToggle').getAttribute('aria-pressed')==='true'&&await f.locator('#micToggle').getAttribute('aria-pressed')==='true');
+check('quick mode opens choices without a calibration dialog',await f.locator('#choiceSheet').isVisible()&&await f.locator('#eyeMode').inputValue()==='quick'&&!await f.locator('#calibration').isVisible());
+await f.waitForTimeout(3600);check('neutral gaze does not select',await f.locator('#dialog h2').textContent()==='你现在更想做什么？');
+await f.evaluate(()=>{window.fixtureTarget=0;window.fixtureClosed=true});await f.waitForTimeout(4000);
+check('closed eyes do not activate quick mode',await f.locator('#dialog h2').textContent()==='你现在更想做什么？');
+await f.evaluate(()=>window.fixtureClosed=false);await f.waitForSelector('#dialog h2:text-is("更接近哪一类？")',{timeout:10000});
+await f.waitForTimeout(3600);check('quick gaze does not repeat a held option',await f.locator('#dialog h2').textContent()==='更接近哪一类？');
+await f.evaluate(()=>window.fixtureTarget=1);await f.waitForSelector('#dialog h2:text-is("你想怎样传达？")',{timeout:10000});
+check('both buttons selected before any personal calibration',!(await f.locator('#calibration').isVisible())&&await f.locator('#eyeMode').inputValue()==='quick');
+await f.evaluate(()=>window.fixtureTarget=null);await f.locator('#undo').click();await f.locator('#undo').click();
+await f.locator('#showChoices').click();await f.locator('#settingsOpen').click();
+check('quick, system and calibrated modes available',JSON.stringify(await f.locator('#eyeMode option').evaluateAll(es=>es.map(e=>e.value)))===JSON.stringify(['quick','system','gaze']));
+await f.locator('#readAloud').uncheck();await f.locator('#calibrate').click();
+await f.waitForFunction(()=>document.querySelector('#eyeMode').value==='gaze',null,{timeout:55000});
+check('synthetic landmarks pass real calibration',!(await f.locator('#calibration').isVisible()));
+await f.evaluate(()=>{window.fixtureClosed=true;window.fixtureTarget=0});await f.waitForTimeout(4300);
+check('closed eyes neither select nor pause',await f.locator('#pauseSession').getAttribute('aria-pressed')==='false'&&(await f.locator('#dialog h2').textContent()).includes('你现在更想'));
+await f.evaluate(()=>window.fixtureClosed=false);await f.waitForSelector('#dialog h2:text-is("更接近哪一类？")');
+await f.waitForTimeout(3800);check('held gaze does not repeat into the next question',(await f.locator('#dialog h2').textContent())==='更接近哪一类？');
+await f.evaluate(()=>window.fixtureTarget=1);await f.waitForSelector('#dialog h2:text-is("你想怎样传达？")');
+check('gaze alone selects first and second on-screen buttons',true);
+check('passed report lists validation points',await f.locator('#gazeReport').textContent().then(t=>t.includes('点3 通过')&&t.includes('平均偏差')));
+await f.evaluate(()=>{window.fixtureBad=true;window.fixtureTarget=null;});await f.locator('#settingsOpen').click();await f.locator('#calibrate').click();
+await f.waitForFunction(()=>document.querySelector('#gazeReport').textContent.includes('点3 未过'),null,{timeout:65000});
+check('offset gaze fails validation without enabling clicks',await f.locator('#eyeMode').inputValue()==='system');
+check('diagnostic identifies failed point in pixels and valid frames',await f.locator('#gazeReport').textContent().then(t=>t.includes('点1 未过')&&t.includes('px')&&t.includes('帧')));
+
+await f.setViewportSize({width:390,height:844});
 await f.screenshot({path:path.join(out,'mobile-camera-test.png'),fullPage:true});await f.locator('#cameraToggle').click();check('camera off preserves microphone',await f.locator('#micToggle').getAttribute('aria-pressed')==='true'&&await f.locator('#cameraPlaceholder').isVisible());await f.locator('#pauseSession').click();check('pause releases every fake track',await f.evaluate(()=>window.fakeTracks.every(t=>t.readyState==='ended')));check('no media script errors',errors.length===0);await c3.close();
 // Pausing an in-flight correction must never reactivate its previous plan.
 const c4=await b.newContext({viewport:{width:390,height:844}});
