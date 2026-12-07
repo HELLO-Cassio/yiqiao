@@ -60,8 +60,8 @@ let ortLib=null; // onnxruntime-web module, kept at module scope for inferGaze
 
 async function loadGazeModel(status){
   try{
-    ortLib=await import('/vendor/ort/ort.min.mjs');
-    ortLib.env.wasm.wasmPaths='/vendor/ort/'; // resolve ort wasm binaries locally, no CDN
+    ortLib=await import('/vendor/ort/ort.min.mjs?v=2');
+    ortLib.env.wasm.wasmPaths={mjs:'/vendor/ort/ort-wasm-simd-threaded.mjs?v=2',wasm:'/vendor/ort/ort-wasm-simd-threaded.wasm?v=2'}; // exact versioned URLs defeat stale cached 404s
     ortLib.env.wasm.numThreads=1; // single-threaded: the local dev server sends no COOP/COEP headers
     const session=await ortLib.InferenceSession.create(GAZE_MODEL_URL,{executionProviders:['wasm']});
     status('视线模型加载完成，校准后可提升注视精度。');
