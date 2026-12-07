@@ -46,30 +46,41 @@ export function agentMessages(history) {
 }
 
 // Each turn must be deliberately armed. Simply reading with open eyes cannot select.
-export function binaryEye(state, eyes, now, version) {
-  if (state.version !== version || eyes === 'lost') return {version,phase:'prepare',since:null,eye:null,pick:null};
-  const next = {...state,pick:null};
-  if (state.phase === 'prepare') {
-    if (eyes === 'closed') next.since = state.since ?? now;
-    if (eyes === 'open') { if (state.since !== null && now-state.since >= 700 && now-state.since <= 2500) {next.phase='ready';next.since=null;} else next.since=null; }
-    return next;
+// MediaPipe supplies normalized landmarks. Scale each iris offset by eye width.
+export function irisFeatures(face) {
+  if (!face || face.length < 478) return null;
+  const features = [1];
+  for (const [iris, a, b] of [[468,33,133], [473,362,263]]) {
+    const c=face[iris], l=face[a], r=face[b];
+    if (![c?.x,c?.y,l?.x,l?.y,r?.x,r?.y].every(Number.isFinite)) return null;
+    const width=Math.hypot(l.x-r.x,l.y-r.y);
+    if (width <= .002) return null;
+    features.push((c.x-(l.x+r.x)/2)/width,(c.y-(l.y+r.y)/2)/width);
   }
-  if (state.phase === 'ready') {
-    if (!['open','closed'].includes(eyes)) { next.eye=null;next.since=null;return next; }
-    if (state.eye !== eyes) { next.eye=eyes; next.since=now; return next; }
-    if (now-state.since >= (eyes === 'open' ? 2000 : 1200)) {next.pick=eyes === 'open' ? 0 : 1;next.phase='spent';}
-  }
-  return next;
+  return features;
+}
+
+// Front camera landmarks are unmirrored. Positive image-x is the user's left.
+export function eyeSide(features) {
+  if(features?.length!==5 || !features.every(Number.isFinite))return null;
+  const [,left,,right]=features;
+  if(Math.abs(left-right)>.14)return null; // inconsistent eyes, not a neutral sample
+  if(Math.min(left,right)>.035)return 0;
+  if(Math.max(left,right)<-.035)return 1;
+  return -1; // centre / no command
+}
+
+// Only continuous observations of the same button count toward a selection.
+export function gazeDwell(previous,index,now,holdMs=1500) {
+  if (index!==0 && index!==1) return {index:null,since:0,last:now,pick:null};
+  const since=previous.index===index && now>=previous.last && now-previous.last<=350 ? previous.since : now;
+  return {index,since,last:now,pick:now-since>=holdMs?index:null};
 }
 
 export function solveRidge(samples, axis) {
   if (samples.length < 15) throw new Error('校准样本不足');
-  // 特征长度可能不一致（视线模型加载前后帧混入），取多数长度并过滤，防止越界污染矩阵
-  const tally = new Map();
-  for (const s of samples) tally.set(s.features.length, (tally.get(s.features.length) ?? 0) + 1);
-  const n = [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  samples = samples.filter(s => s.features.length === n);
-  if (samples.length < 15) throw new Error('校准样本不足');
+  const n=5;
+  if (samples.some(s=>s.features?.length!==n || !s.features.every(Number.isFinite))) throw new Error('虹膜特征无效');
   const matrix = Array.from({length:n},(_,i)=>Array.from({length:n+1},(_,j)=>j===n ? samples.reduce((s,r)=>s+r.features[i]*r.target[axis],0) : samples.reduce((s,r)=>s+r.features[i]*r.features[j],0)+(i===j ? .00001 : 0)));
   for (let i=0;i<n;i++) {
     let pivot=i;for(let j=i+1;j<n;j++) if(Math.abs(matrix[j][i])>Math.abs(matrix[pivot][i])) pivot=j;
@@ -81,7 +92,7 @@ export function solveRidge(samples, axis) {
   return matrix.map(row=>row[n]);
 }
 export function predictGaze(model, features) {
-  if (!model || !features?.every(Number.isFinite) || model.x.length > features.length) return null;
+  if (!model || features?.length!==5 || !features.every(Number.isFinite) || model.x.length!==5 || model.y.length!==5) return null;
   const x=model.x.reduce((s,w,i)=>s+w*features[i],0), y=model.y.reduce((s,w,i)=>s+w*features[i],0);
   return Number.isFinite(x)&&Number.isFinite(y) ? {x,y} : null;
 }
