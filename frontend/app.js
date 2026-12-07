@@ -259,7 +259,12 @@ function processFrame(frame){
     const nx=gazeSmooth.x,ny=gazeSmooth.y;
     if(nx<0||nx>1||ny<0||ny>1){gazeHold={index:null,since:0};gazeOutSince=0;$('#gazeCursor').hidden=true;return;}
     const x=nx*innerWidth,y=ny*innerHeight,cursor=$('#gazeCursor');cursor.hidden=false;cursor.style.setProperty('--cursor-x',`${x}px`);cursor.style.setProperty('--cursor-y',`${y}px`);
-    const index=[0,1].find(i=>{const r=$(`#option${i}`).getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});
+    const hit=[0,1].find(i=>{const r=$(`#option${i}`).getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});
+    // 吸附：视线落入某选项范围时，光标直接锁定到按钮中心——绕开像素级精度问题，反馈更明确
+    let x2=x,y2=y;
+    if(hit!==undefined){const r=$(`#option${hit}`).getBoundingClientRect();x2=r.left+r.width/2;y2=r.top+r.height/2;}
+    const cursor=$('#gazeCursor');cursor.hidden=false;cursor.style.setProperty('--cursor-x',`${x2}px`);cursor.style.setProperty('--cursor-y',`${y2}px`);
+    const index=hit;
     for(let i=0;i<2;i++)$(`#option${i}`).classList.toggle('target-focus',i===index);
     if(index===undefined){gazeNeedsExit=false;gazeExitSince=0;if(!gazeOutSince)gazeOutSince=frame.now;else if(frame.now-gazeOutSince>400){gazeHold={index:null,since:0};}return;}
     gazeOutSince=0;
