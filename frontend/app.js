@@ -4,6 +4,10 @@ const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'
 let turn=tree.root,node='root',version=0,history=[],backups=[],busy=false,paused=false,remote=false,active=false,stream=null,controller=null,faceStop=null,recognition=null;
 let lastInput=-Infinity,selectedScan=0,scanTimer=null,voiceRestart=null,eyeState={},eyeReadyAt=0,baselineSince=0,faceState={key:null,since:0,spent:false},faceArmed=false,gazeNeedsExit=true,gazeModel=null,gazeHold={index:null,since:0},gateHintAt=0,gazeExitSince=0,requestController=null,sensorVersion=0,speakingUntil=0;
 const gazeHint=t=>{const el=$('#gazeHint');if(!el)return;if(t){el.textContent=t;el.hidden=false;}else el.hidden=true;};
+// Calibration survives page refreshes: ridge coefficients are tiny JSON in localStorage.
+const GAZE_STORE='yiqiaoGazeModel';
+function storeGazeModel(m){try{m?localStorage.setItem(GAZE_STORE,JSON.stringify({x:m.x,y:m.y})):localStorage.removeItem(GAZE_STORE);}catch{}}
+function loadStoredGazeModel(){try{const s=localStorage.getItem(GAZE_STORE);if(!s)return null;const m=JSON.parse(s);return Array.isArray(m.x)&&Array.isArray(m.y)&&m.x.length===m.y.length&&m.x.every(Number.isFinite)?{x:m.x,y:m.y}:null;}catch{return null;}}
 let calibration=null,calibrationTimer=null,reminders=new Map(),executed=new Set();
 let longClosureSince=null;
 let interacted=false,audioStream=null,micVersion=0,cameraPending=false,micPending=false;
@@ -194,6 +198,7 @@ async function startCamera(){
   const granted=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640}}});
   if(generation!==sensorVersion||paused){granted.getTracks().forEach(t=>t.stop());return;}
   stream=granted;controller=new AbortController();$('#preview').srcObject=granted;await $('#preview').play();syncMedia();
+  if($('#eyeMode').value==='gaze'&&!gazeModel)gazeModel=loadStoredGazeModel(); // refresh-proof calibration
   granted.getTracks().forEach(t=>t.onended=()=>{if(generation===sensorVersion){stopCamera();notice('摄像头连接已结束，其他输入仍可用。');}});
   $('#sensorStatus').textContent='摄像头预览已开启，画面不上传。';
   if($('#eyeMode').value!=='system'||$('#faceMode').value==='on')await startDetector(generation);
@@ -295,7 +300,7 @@ function calibrationStep(){
     if(calibration.index===calibrationPoints.length){
       const passed=calibration.validation.every(error=>error<.18),model=calibration.model;
       cancelCalibration();gazeModel=passed?model:null;$('#eyeMode').value=passed?'gaze':'system';
-      if(passed)gazeNeedsExit=false;
+      if(passed){gazeNeedsExit=false;storeGazeModel(model);}else storeGazeModel(null);
       notice(passed?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'独立验证未通过，未启用视线点击；已关闭网页眼部选择。');return;
     }
     calibrationStep();
@@ -354,8 +359,9 @@ document.addEventListener('keydown',event=>{
  if(event.key==='1'||event.key==='2'){event.preventDefault();if(!interacted){reveal();render();return;}choose(Number(event.key)-1,'键盘');}
  if((event.code==='Space'||event.key==='Enter')&&$('#scan').checked){event.preventDefault();choose(selectedScan,'单开关扫描');}
 });
-window.addEventListener('resize',()=>{gazeModel=null;$('#gazeCursor').hidden=true;if(calibration)cancelCalibration();if($('#eyeMode').value==='gaze'){$('#eyeMode').value='system';notice('屏幕尺寸改变，请重新校准注视位置。');}});
+window.addEventListener('resize',()=>{gazeModel=null;storeGazeModel(null);$('#gazeCursor').hidden=true;if(calibration)cancelCalibration();if($('#eyeMode').value==='gaze'){$('#eyeMode').value='system';notice('屏幕尺寸改变，请重新校准注视位置。');}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.addEventListener('pagehide',()=>{stopMedia();for(const timer of reminders.values())clearTimeout(timer);});
+if(loadStoredGazeModel()){gazeModel=loadStoredGazeModel();$('#eyeMode').value='gaze';notice('已恢复上次的视线校准；如坐姿改变建议重新校准。');}
 render();syncMedia();
 fetch('/api/agent/config').then(r=>r.ok?r.json():null).then(config=>{if(config?.available){remote=true;$('#agentStatus').textContent='模型已配置 · 待实际响应验证';$('#localAgent').hidden=false;}}).catch(()=>{});
