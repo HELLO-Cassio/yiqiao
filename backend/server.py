@@ -21,11 +21,15 @@ class AgentHandler(SimpleHTTPRequestHandler):
         '.task': 'application/octet-stream',
     }
 
+    def send_response(self, code, *args, **kwargs):
+        self._status_code = code
+        super().send_response(code, *args, **kwargs)
+
     def end_headers(self):
-        # Vendored assets and models are immutable content-addressed files: allow caching.
-        # Everything else stays no-store so code updates take effect on refresh.
+        # Only successful fetches of immutable vendored assets are cacheable.
+        # Errors (404 etc.) must never be cached, or a transient miss poisons the browser for days.
         path = urlsplit(self.path).path
-        if path.startswith('/vendor/') or path.startswith('/models/'):
+        if getattr(self, '_status_code', 0) == 200 and (path.startswith('/vendor/') or path.startswith('/models/')):
             self.send_header('Cache-Control', 'public, max-age=604800')
         else:
             self.send_header('Cache-Control', 'no-store')
