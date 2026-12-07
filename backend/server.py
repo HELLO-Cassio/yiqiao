@@ -17,10 +17,18 @@ class AgentHandler(SimpleHTTPRequestHandler):
         '.js': 'text/javascript',
         '.mjs': 'text/javascript',
         '.onnx': 'application/octet-stream',
+        '.wasm': 'application/wasm',
+        '.task': 'application/octet-stream',
     }
 
     def end_headers(self):
-        self.send_header('Cache-Control', 'no-store')
+        # Vendored assets and models are immutable content-addressed files: allow caching.
+        # Everything else stays no-store so code updates take effect on refresh.
+        path = urlsplit(self.path).path
+        if path.startswith('/vendor/') or path.startswith('/models/'):
+            self.send_header('Cache-Control', 'public, max-age=604800')
+        else:
+            self.send_header('Cache-Control', 'no-store')
         super().end_headers()
 
     def json_response(self, status, data):

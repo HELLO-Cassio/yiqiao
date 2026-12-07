@@ -14,9 +14,9 @@ export async function observeFace(video, stream, onFrame, status, signal) {
   try {
     check();video.srcObject=stream;await video.play();check();
     status('下载本地眼部与表情检测组件…');
-    const {FaceLandmarker,FilesetResolver}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs');check();
-    const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');check();
-    detector=await FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});check();
+    const {FaceLandmarker,FilesetResolver}=await import('/vendor/mediapipe/vision_bundle.mjs');check();
+    const files=await FilesetResolver.forVisionTasks('/vendor/mediapipe/wasm');check();
+    detector=await FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'/vendor/facemodel/face_landmarker.task'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});check();
     status('眼部与表情通道已连接，正在建立双眼可见性。');
     // Gaze model: background load; legacy channels start immediately regardless.
     loadGazeModel(message=>{if(!stopped)status(message);}).then(s=>{ortSession=s;if(s)status('视线估计模型已连接：校准后可提升注视精度。');}).catch(()=>{});
@@ -60,7 +60,8 @@ let ortLib=null; // onnxruntime-web module, kept at module scope for inferGaze
 
 async function loadGazeModel(status){
   try{
-    ortLib=await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.mjs');
+    ortLib=await import('/vendor/ort/ort.min.mjs');
+    ortLib.env.wasm.wasmPaths='/vendor/ort/'; // resolve ort wasm binaries locally, no CDN
     ortLib.env.wasm.numThreads=1; // single-threaded: the local dev server sends no COOP/COEP headers
     const session=await ortLib.InferenceSession.create(GAZE_MODEL_URL,{executionProviders:['wasm']});
     status('视线模型加载完成，校准后可提升注视精度。');
