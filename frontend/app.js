@@ -278,7 +278,7 @@ function cancelCalibration(){clearTimeout(calibrationTimer);calibration=null;$('
 function beginCalibration(){
   if(!active||!stream?.getVideoTracks().length){$('#eyeMode').value='system';notice('请先开启摄像头，再校准注视位置。');return;}
   if(!baselineSince||performance.now()-baselineSince<2000){$('#eyeMode').value='system';notice('请等待双眼稳定可见，再开始校准。');return;}
-  gazeModel=null;calibration={index:0,frames:[],samples:[],validation:[],model:null};$('#calibration').hidden=false;$('#cancelCalibration').focus();calibrationStep();
+  gazeModel=null;calibration={index:0,frames:[],samples:[],validation:[],validationIris:[],model:null,modelIris:null};$('#calibration').hidden=false;$('#cancelCalibration').focus();calibrationStep();
 }
 function calibrationStep(){
   if(!calibration)return;
@@ -292,16 +292,23 @@ function calibrationStep(){
     if(frames.length<10){cancelCalibration();$('#eyeMode').value='system';notice('视线校准未通过：有效样本不足。已关闭网页眼部选择，可重新校准。');return;}
     if(calibration.index<9){calibration.samples.push(...frames.map(f=>({features:f.features,target:point})));}
     else{
-      const errors=frames.map(f=>{const p=predictGaze(calibration.model,f.features);return p?Math.hypot(p.x-point[0],p.y-point[1]):Infinity;});
-      calibration.validation.push(errors.reduce((a,b)=>a+b,0)/errors.length);
+      const avgError=m=>{const errors=frames.map(f=>{const p=predictGaze(m,f.features);return p?Math.hypot(p.x-point[0],p.y-point[1]):Infinity;});return errors.reduce((a,b)=>a+b,0)/errors.length;};
+      calibration.validation.push(avgError(calibration.model));
+      calibration.validationIris.push(avgError(calibration.modelIris));
+      const last=frames.at(-1);console.debug('[gaze诊断]',`点${calibration.index-8}`,`目标(${point[0]},${point[1]})`,`全模型预测`,predictGaze(calibration.model,last?.features),`虹膜预测`,predictGaze(calibration.modelIris,last?.features),`视线角`,last?.features?.slice(5).map(v=>v?.toFixed(3)));
     }
     calibration.index++;
-    if(calibration.index===9){try{calibration.model={x:solveRidge(calibration.samples,0),y:solveRidge(calibration.samples,1)};}catch{cancelCalibration();notice('无法建立视线映射，请重新校准或使用睁闭眼选择。');return;}}
+    if(calibration.index===9){
+      try{calibration.model={x:solveRidge(calibration.samples,0),y:solveRidge(calibration.samples,1)};}
+      catch{cancelCalibration();notice('无法建立视线映射，请重新校准或使用睁闭眼选择。');return;}
+      try{const irisSamples=calibration.samples.map(s=>({...s,features:s.features.slice(0,5)}));calibration.modelIris={x:solveRidge(irisSamples,0),y:solveRidge(irisSamples,1)};}catch{calibration.modelIris=null;}
+    }
     if(calibration.index===calibrationPoints.length){
-      const passed=calibration.validation.every(error=>error<.18),model=calibration.model;
-      cancelCalibration();gazeModel=passed?model:null;$('#eyeMode').value=passed?'gaze':'system';
-      if(passed){gazeNeedsExit=false;storeGazeModel(model);}else storeGazeModel(null);
-      notice(passed?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'独立验证未通过，未启用视线点击；已关闭网页眼部选择。');return;
+      const fullOk=calibration.validation.every(error=>error<.18),irisOk=calibration.modelIris&&calibration.validationIris.every(error=>error<.18);
+      const model=fullOk?calibration.model:irisOk?calibration.modelIris:null;
+      cancelCalibration();gazeModel=model;$('#eyeMode').value=model?'gaze':'system';
+      if(model){gazeNeedsExit=false;storeGazeModel(model);}else storeGazeModel(null);
+      notice(model?(fullOk?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'校准通过（基础虹膜模式）：视线模型特征本次未达标，已自动用虹膜特征补位，精度可能稍低。'):'独立验证未通过，未启用视线点击；已关闭网页眼部选择。');return;
     }
     calibrationStep();
   },2400);
