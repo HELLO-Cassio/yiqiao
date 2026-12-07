@@ -62,7 +62,8 @@ function highlightScan(){
 function startScan(){clearInterval(scanTimer);scanTimer=null;if($('#scan').checked&&!paused){scanTimer=setInterval(()=>{if(!busy){selectedScan=1-selectedScan;highlightScan();}},3500);}highlightScan();}
 const agentErrors={
   agent_not_configured:'模型配置尚未完整，请填写本地配置并重启服务。',
-  agent_auth_failed:'模型密钥或访问权限无效，请检查配置后重启服务。',
+  agent_auth_failed:'模型密钥无效，或模型服务尚未开通：请到阿里云百炼控制台确认已开通 qwen-plus（首次免费开通），再重试。',
+  invalid_agent_response:'模型回复格式异常，请重试一次。',
   agent_balance_required:'模型账户余额不足，请检查服务商账户。',
   agent_model_not_found:'模型名称或接口地址不可用，请检查配置。',
   agent_rate_limited:'模型请求较多，请稍等片刻再重试。',
@@ -263,7 +264,7 @@ function processFrame(frame){
     // 吸附：视线落入某选项范围时，光标直接锁定到按钮中心——绕开像素级精度问题，反馈更明确
     let x2=x,y2=y;
     if(hit!==undefined){const r=$(`#option${hit}`).getBoundingClientRect();x2=r.left+r.width/2;y2=r.top+r.height/2;}
-    const cursor=$('#gazeCursor');cursor.hidden=false;cursor.style.setProperty('--cursor-x',`${x2}px`);cursor.style.setProperty('--cursor-y',`${y2}px`);
+    cursor.hidden=false;cursor.style.setProperty('--cursor-x',`${x2}px`);cursor.style.setProperty('--cursor-y',`${y2}px`);
     const index=hit;
     for(let i=0;i<2;i++)$(`#option${i}`).classList.toggle('target-focus',i===index);
     if(index===undefined){gazeNeedsExit=false;gazeExitSince=0;if(!gazeOutSince)gazeOutSince=frame.now;else if(frame.now-gazeOutSince>400){gazeHold={index:null,since:0};}return;}
