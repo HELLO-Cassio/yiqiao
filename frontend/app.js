@@ -333,7 +333,7 @@ function calibrationStep(){
   },2400);
 }
 document.addEventListener('click',event=>{
- const option=event.target.closest('[data-choice]');if(option)choose(Number(option.dataset.choice),'触摸 / 系统辅助点击',version);
+ const option=event.target.closest('[data-choice]');if(option){if(!interacted){reveal();render();}choose(Number(option.dataset.choice),'触摸 / 系统辅助点击',version);}
  const close=event.target.closest('[data-close]');if(close)document.getElementById(close.dataset.close).close();
 });
 $('#composer').onsubmit=event=>{event.preventDefault();submit($('#requestText').value,'文字');};
