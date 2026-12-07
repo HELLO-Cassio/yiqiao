@@ -2,7 +2,7 @@ import { tree, inferLocal, validateReply, confirmedPlan, agentMessages, binaryEy
 
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let turn=tree.root,node='root',version=0,history=[],backups=[],busy=false,paused=false,remote=false,active=false,stream=null,controller=null,faceStop=null,recognition=null;
-let lastInput=-Infinity,selectedScan=0,scanTimer=null,voiceRestart=null,eyeState={},eyeReadyAt=0,baselineSince=0,faceState={key:null,since:0,spent:false},faceArmed=false,gazeNeedsExit=true,gazeModel=null,gazeHold={index:null,since:0},gateHintAt=0,gazeExitSince=0,requestController=null,sensorVersion=0,speakingUntil=0;
+let lastInput=-Infinity,selectedScan=0,scanTimer=null,voiceRestart=null,eyeState={},eyeReadyAt=0,baselineSince=0,faceState={key:null,since:0,spent:false},faceArmed=false,gazeNeedsExit=true,gazeModel=null,gazeHold={index:null,since:0},gateHintAt=0,gazeExitSince=0,requestController=null,sensorVersion=0,speakingUntil=0,gazeBuf=[],gazeSmooth=null,gazeOutSince=0;
 const gazeHint=t=>{const el=$('#gazeHint');if(!el)return;if(t){el.textContent=t;el.hidden=false;}else el.hidden=true;};
 // Calibration survives page refreshes: ridge coefficients are tiny JSON in localStorage.
 const GAZE_STORE='yiqiaoGazeModel';
@@ -38,7 +38,7 @@ function speak(text,force=false){
   speechSynthesis.speak(utterance);return true;
 }
 function render(){
- eyeState={};eyeReadyAt=performance.now()+1800;faceState={key:null,since:0,spent:false};faceArmed=false;gazeNeedsExit=true;gazeExitSince=0;gazeHold={index:null,since:0};gazeHint($('#eyeMode')?.value==='gaze'?'注视选项停留 1.5 秒即可选择':'');
+ eyeState={};eyeReadyAt=performance.now()+1800;faceState={key:null,since:0,spent:false};faceArmed=false;gazeNeedsExit=true;gazeExitSince=0;gazeHold={index:null,since:0};gazeBuf=[];gazeSmooth=null;gazeHint($('#eyeMode')?.value==='gaze'?'注视选项停留 1.5 秒即可选择':'');
  document.body.classList.toggle('busy',busy);
  const result=!requestFailed&&turn.kind==='result',plan=!requestFailed&&turn.kind==='plan';
  const question=requestFailed?'刚才没有完成，要再试一次吗？':result?'这次需求的结果':plan?'是这个意思吗？':turn.question;
@@ -227,7 +227,7 @@ function processFrame(frame){
   if($('#eyeMode').value!=='system'&&frame.eyes==='closed'){longClosureSince??=frame.now;if(frame.now-longClosureSince>=4000){pause();return;}}
   else longClosureSince=null;
   if(frame.eyes==='lost'){
-    baselineSince=0;eyeState={};faceState={key:null,since:0,spent:false};gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;
+    baselineSince=0;eyeState={};faceState={key:null,since:0,spent:false};gazeHold={index:null,since:0};gazeBuf=[];gazeSmooth=null;gazeOutSince=0;$('#gazeCursor').hidden=true;
     $('#sensorStatus').textContent='双眼追踪丢失：已停止接收眼部和表情选择；恢复后重新稳定 2 秒。';return;
   }
   if(!baselineSince)baselineSince=frame.now;
@@ -250,19 +250,31 @@ function processFrame(frame){
   if(mode==='gaze'){
     const speaking=!!window.speechSynthesis?.speaking||frame.now<speakingUntil;
     const point=frame.eyes==='open'?predictGaze(gazeModel,frame.features):null;
-    if(!point||point.x<0||point.x>1||point.y<0||point.y>1){gazeHold={index:null,since:0};$('#gazeCursor').hidden=true;return;}
-    const x=point.x*innerWidth,y=point.y*innerHeight,cursor=$('#gazeCursor');cursor.hidden=false;cursor.style.setProperty('--cursor-x',`${x}px`);cursor.style.setProperty('--cursor-y',`${y}px`);
+    if(!point||point.x<0||point.x>1||point.y<0||point.y>1){gazeHold={index:null,since:0};gazeBuf=[];gazeSmooth=null;gazeOutSince=0;$('#gazeCursor').hidden=true;return;}
+    // 信号处理：5帧中位数去尖刺 + 指数平滑去抖动
+    gazeBuf.push(point);if(gazeBuf.length>5)gazeBuf.shift();
+    const xs=gazeBuf.map(p=>p.x).sort((a,b)=>a-b),ys=gazeBuf.map(p=>p.y).sort((a,b)=>a-b);
+    const mx=xs[Math.floor(xs.length/2)],my=ys[Math.floor(ys.length/2)];
+    if(!gazeSmooth)gazeSmooth={x:mx,y:my};else gazeSmooth={x:gazeSmooth.x+(mx-gazeSmooth.x)*.35,y:gazeSmooth.y+(my-gazeSmooth.y)*.35};
+    const nx=gazeSmooth.x,ny=gazeSmooth.y;
+    if(nx<0||nx>1||ny<0||ny>1){gazeHold={index:null,since:0};gazeOutSince=0;$('#gazeCursor').hidden=true;return;}
+    const x=nx*innerWidth,y=ny*innerHeight,cursor=$('#gazeCursor');cursor.hidden=false;cursor.style.setProperty('--cursor-x',`${x}px`);cursor.style.setProperty('--cursor-y',`${y}px`);
     const index=[0,1].find(i=>{const r=$(`#option${i}`).getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});
     for(let i=0;i<2;i++)$(`#option${i}`).classList.toggle('target-focus',i===index);
-    if(index===undefined){gazeNeedsExit=false;gazeExitSince=0;gazeHold={index:null,since:0};return;}
+    if(index===undefined){gazeNeedsExit=false;gazeExitSince=0;if(!gazeOutSince)gazeOutSince=frame.now;else if(frame.now-gazeOutSince>400){gazeHold={index:null,since:0};}return;}
+    gazeOutSince=0;
     if(gazeNeedsExit){
       if(!gazeExitSince)gazeExitSince=frame.now;
       if(frame.now-gazeExitSince>2500){gazeNeedsExit=false;gazeExitSince=0;}
       else{const m='请先将视线移开选项再回看；或保持注视 2.5 秒直接确认。';$('#sensorStatus').textContent=m;gazeHint(m);return;}
     }
     if(speaking){gazeHold={index:null,since:0};const m='正在朗读，先看准选项；朗读结束后停留 1.5 秒即可选择。';$('#sensorStatus').textContent=m;gazeHint(m);return;}
-    if(gazeHold.index!==index)gazeHold={index,since:frame.now};
-    else if(frame.now-gazeHold.since>1500){gazeHold={index:null,since:0};choose(index,'校准后的注视停留',version);}
+    if(gazeHold.index!==index){
+      // 切换防抖：新目标需连续看住 400ms 才接管计时，单帧飘移不清零原进度
+      if(gazeHold.cand!==index){gazeHold.cand=index;gazeHold.candSince=frame.now;}
+      else if(frame.now-gazeHold.candSince>400)gazeHold={index,since:frame.now,cand:index,candSince:frame.now};
+    }
+    else if(frame.now-gazeHold.since>1500){gazeHold={index:null,since:0,cand:null,candSince:0};choose(index,'校准后的注视停留',version);}
   }
   if($('#faceMode').value==='on'){
     if(window.speechSynthesis?.speaking||frame.now<speakingUntil)return;
