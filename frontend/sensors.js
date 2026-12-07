@@ -62,7 +62,7 @@ async function loadGazeModel(status){
   try{
     ortLib=await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.mjs');
     ortLib.env.wasm.numThreads=1; // single-threaded: the local dev server sends no COOP/COEP headers
-    const session=await ort.InferenceSession.create(GAZE_MODEL_URL,{executionProviders:['wasm']});
+    const session=await ortLib.InferenceSession.create(GAZE_MODEL_URL,{executionProviders:['wasm']});
     status('视线模型加载完成，校准后可提升注视精度。');
     return session;
   }catch{
