@@ -304,12 +304,14 @@ function calibrationStep(){
       try{const irisSamples=calibration.samples.map(s=>({...s,features:s.features.slice(0,5)}));calibration.modelIris={x:solveRidge(irisSamples,0),y:solveRidge(irisSamples,1)};}catch{calibration.modelIris=null;}
     }
     if(calibration.index===calibrationPoints.length){
-      const fullOk=calibration.validation.every(error=>error<.18),irisOk=calibration.modelIris&&calibration.validationIris.every(error=>error<.18);
+      const median=arr=>{const s=[...arr].sort((a,b)=>a-b);return s[Math.floor(s.length/2)];};
+      const fullOk=median(calibration.validation)<.18&&Math.max(...calibration.validation)<.35;
+      const irisOk=!!calibration.modelIris&&median(calibration.validationIris)<.18&&Math.max(...calibration.validationIris)<.35;
       const model=fullOk?calibration.model:irisOk?calibration.modelIris:null;
       const fullErr=calibration.validation.map(e=>Number.isFinite(e)?e.toFixed(2):'∞').join('/'),irisErr=calibration.validationIris.map(e=>Number.isFinite(e)?e.toFixed(2):'∞').join('/');
       cancelCalibration();gazeModel=model;$('#eyeMode').value=model?'gaze':'system';
       if(model){gazeNeedsExit=false;storeGazeModel(model);}else storeGazeModel(null);
-      notice(model?(fullOk?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'校准通过（基础虹膜模式）：视线模型特征本次未达标，已自动用虹膜特征补位，精度可能稍低。'):`独立验证未通过（全模型误差 ${fullErr}，虹膜 ${irisErr}，阈值0.18）；已关闭网页眼部选择。`);return;
+      notice(model?(fullOk?'校准和独立验证通过：看向选项并停留 1.5 秒选择。它仍是实验性估计，不等于硬件眼动仪精度。':'校准通过（基础虹膜模式）：视线模型特征本次未达标，已自动用虹膜特征补位，精度可能稍低。'):`独立验证未通过（全模型误差 ${fullErr}，虹膜 ${irisErr}，判据：中位数<0.18且最大<0.35）；已关闭网页眼部选择。`);return;
     }
     calibrationStep();
   },2400);

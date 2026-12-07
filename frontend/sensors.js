@@ -97,8 +97,8 @@ async function inferGaze(video, canvasRef, session, face, matrix){
     for(let p=0,q=0;p<px.length;p+=4,q++)gray[q]=(px[p]*0.299+px[p+1]*0.587+px[p+2]*0.114)/255;
     // Head pose (pitch, yaw in radians) from the facial transformation matrix.
     let head=null;
-    if(matrix&&Array.isArray(matrix.data)&&matrix.data.length>=16){
-      const t=matrix.data; // column-major 4x4
+    if(matrix&&matrix.data&&matrix.data.length>=16){
+      const t=matrix.data; // column-major 4x4; indexing works for both number[] and Float32Array
       const R21=t[6],R22=t[10],R20=t[8];
       const pitch=Math.asin(Math.max(-1,Math.min(1,R21)));
       const yaw=Math.atan2(-R20,R22);
