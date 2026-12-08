@@ -15,7 +15,7 @@ def main(argv=None):
     evaluate = commands.add_parser('evaluate', help='Compare base and adapted models on the same reserved test audio')
     for command in (validate, train, evaluate):
         command.add_argument('--manifest', required=True, help='UTF-8 JSONL containing train/validation/test records')
-        command.add_argument('--split-policy', choices=['personalized', 'speaker-independent'], default='personalized')
+        command.add_argument('--split-policy', choices=['personalized', 'speaker-independent', 'recording-only'], default='personalized')
     train.add_argument('--base-model', default='openai/whisper-small', help='Multilingual HF model or local checkpoint; never .en')
     train.add_argument('--output', required=True)
     train.add_argument('--epochs', type=int, default=3)
@@ -25,6 +25,13 @@ def main(argv=None):
     train.add_argument('--device', choices=['auto', 'cpu', 'cuda'], default='auto')
     train.add_argument('--seed', type=int, default=42)
     train.add_argument('--patience', type=int, default=2)
+    train.add_argument('--allow-weak-labels', action='store_true',
+                       help='Allow unverified task-prompt targets; output is experimental and not deployable')
+    prepare = commands.add_parser('prepare-csd', help='Audit CSD severity metadata and decode the eight preview recordings')
+    prepare.add_argument('--source', required=True, help='Local csd-615-preview directory; originals are never changed')
+    prepare.add_argument('--output', required=True, help='New/empty directory for WAVs, audit, and annotation template')
+    prepare.add_argument('--weak-counting', action='store_true',
+                         help='Also write an explicitly unverified counting-task experiment manifest')
     convert = commands.add_parser('export', help='Convert a completed Chinese checkpoint to faster-whisper/CTranslate2')
     convert.add_argument('--checkpoint', required=True)
     convert.add_argument('--output', required=True)
@@ -39,6 +46,9 @@ def main(argv=None):
             result = describe_manifest(rows, args.split_policy)
             # A compact validation summary, not the training audio fingerprint list.
             print(json.dumps({key: value for key, value in result.items() if not key.endswith('audio_sha256')}, ensure_ascii=False, indent=2))
+        elif args.command == 'prepare-csd':
+            from .csd import prepare_preview
+            prepare_preview(args)
         else:
             getattr(pipeline, args.command)(args)
     except (ValueError, OSError) as error:

@@ -34,10 +34,13 @@ def summarize(rows, prediction_key):
         result = character_errors(row['text'], row[prediction_key])
         for key in totals:
             totals[key] += result[key]
-        for key in ('errors', 'reference_chars'):
-            by_speaker[row['speaker_id']][key] += result[key]
+        if row.get('speaker_id') is not None:
+            for key in ('errors', 'reference_chars'):
+                by_speaker[row['speaker_id']][key] += result[key]
     if not rows:
         raise ValueError('No evaluation samples')
     per_speaker = {speaker: values['errors'] / values['reference_chars'] for speaker, values in by_speaker.items()}
     return {**totals, 'cer': totals['errors'] / totals['reference_chars'],
-            'speaker_macro_cer': sum(per_speaker.values()) / len(per_speaker), 'per_speaker_cer': per_speaker}
+            'speaker_macro_cer': sum(per_speaker.values()) / len(per_speaker) if per_speaker else None,
+            'per_speaker_cer': per_speaker,
+            'unknown_speaker_samples': sum(row.get('speaker_id') is None for row in rows)}

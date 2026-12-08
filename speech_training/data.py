@@ -29,8 +29,9 @@ def load_manifest(path, split_policy='personalized'):
 
     personalized: speaker may recur on different recording days/sessions.
     speaker-independent: speakers must also be disjoint across splits.
+    recording-only: explicitly allow unknown speakers/sessions for exploratory data.
     """
-    if split_policy not in {'personalized', 'speaker-independent'}:
+    if split_policy not in {'personalized', 'speaker-independent', 'recording-only'}:
         raise ValueError('Unknown split policy')
     manifest = Path(path).resolve()
     if not manifest.is_file():
@@ -43,7 +44,10 @@ def load_manifest(path, split_policy='personalized'):
             row = json.loads(raw)
             if not isinstance(row, dict):
                 raise ValueError('Each row must be an object')
-            for key in ('audio', 'text', 'speaker_id', 'session_id', 'recording_id'):
+            required = ('audio', 'text', 'recording_id')
+            if split_policy != 'recording-only':
+                required += ('speaker_id', 'session_id')
+            for key in required:
                 if not isinstance(row.get(key), str) or not row[key].strip():
                     raise ValueError('Missing non-empty field: ' + key)
             if not normalize_text(row['text']) or len(row['text']) > 300:
@@ -52,6 +56,13 @@ def load_manifest(path, split_policy='personalized'):
                 raise ValueError('Explicit language=zh is required for Chinese adaptation')
             if not isinstance(row.get('is_dysarthric'), bool):
                 raise ValueError('is_dysarthric must explicitly identify real dysarthric/control recordings')
+            if row.get('text_status', 'human_verified') not in {'human_verified', 'task_prompt_unverified'}:
+                raise ValueError('Unknown reference text status')
+            for key in ('speaker_id', 'session_id'):
+                value = row.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()):
+                    raise ValueError('Unknown identifiers must be null, not empty/fabricated identifiers')
+                row[key] = value.strip() if isinstance(value, str) else None
             split = row.get('split')
             if split not in SPLITS:
                 raise ValueError('split must be train, validation or test')
@@ -71,18 +82,19 @@ def load_manifest(path, split_policy='personalized'):
                 if not 0.3 <= duration <= 30:
                     raise ValueError('WAV duration must be 0.3..30 seconds; split longer recordings before annotation')
             digest = file_sha256(audio)
-            speaker = row['speaker_id'].strip()
-            for mapping, key, kind in (
-                (sessions, (speaker, row['session_id'].strip()), 'speaker/session'),
-                (recordings, (speaker, row['recording_id'].strip()), 'source recording/augmentation group'),
-                (hashes, digest, 'identical audio'),
-            ):
+            speaker = row['speaker_id']
+            groups = [(recordings, (speaker, row['recording_id'].strip()), 'source recording/augmentation group'),
+                      (hashes, digest, 'identical audio')]
+            if speaker is not None and row['session_id'] is not None:
+                groups.append((sessions, (speaker, row['session_id']), 'speaker/session'))
+            for mapping, key, kind in groups:
                 if key in mapping and mapping[key] != split:
                     raise ValueError(kind + ' leaks across splits')
                 mapping[key] = split
             if split_policy == 'speaker-independent' and speaker in speakers and speakers[speaker] != split:
                 raise ValueError('Speaker leaks across splits under speaker-independent evaluation')
-            speakers[speaker] = split
+            if speaker is not None:
+                speakers[speaker] = split
             rows.append({**row, 'audio': str(audio), 'audio_sha256': digest, 'duration_seconds': duration})
         except (ValueError, TypeError, OSError, EOFError, wave.Error) as error:
             raise ValueError('Manifest line {}: {}'.format(line_no, error)) from None
@@ -93,8 +105,9 @@ def load_manifest(path, split_policy='personalized'):
 
 
 def describe_manifest(rows, split_policy):
-    canonical = [{key: row[key] for key in ('text', 'speaker_id', 'session_id', 'recording_id',
-                                            'split', 'language', 'is_dysarthric', 'audio_sha256')}
+    canonical = [{**{key: row[key] for key in ('text', 'speaker_id', 'session_id', 'recording_id',
+                                            'split', 'language', 'is_dysarthric', 'audio_sha256')},
+                  'text_status': row.get('text_status', 'human_verified')}
                  for row in rows]
     text_splits = {}
     for row in rows:
@@ -103,7 +116,9 @@ def describe_manifest(rows, split_policy):
         'manifest_sha256': hashlib.sha256(json.dumps(canonical, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest(),
         'split_policy': split_policy,
         'counts': dict(Counter(row['split'] for row in rows)),
-        'speakers': len({row['speaker_id'] for row in rows}),
+        'speakers': len({row['speaker_id'] for row in rows if row['speaker_id'] is not None}),
+        'unknown_speaker_samples': sum(row['speaker_id'] is None for row in rows),
+        'unverified_reference_samples': sum(row.get('text_status') == 'task_prompt_unverified' for row in rows),
         'dysarthric_training_samples': sum(row['split'] == 'train' and row['is_dysarthric'] for row in rows),
         'repeated_reference_texts_across_splits': sum(len(splits) > 1 for splits in text_splits.values()),
         'training_audio_sha256': [row['audio_sha256'] for row in rows if row['split'] == 'train'],

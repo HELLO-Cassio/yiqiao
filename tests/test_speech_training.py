@@ -92,6 +92,37 @@ class SpeechDataTests(unittest.TestCase):
             changed = describe_manifest(load_manifest(manifest), 'personalized')['manifest_sha256']
             self.assertNotEqual(after, changed)
 
+    def test_unknown_speakers_are_only_allowed_in_explicit_recording_only_experiments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, rows = fixture(Path(tmp))
+            for row in rows:
+                row.update(speaker_id=None, session_id=None, text_status='task_prompt_unverified')
+            save_manifest(manifest, rows)
+            with self.assertRaisesRegex(ValueError, 'speaker_id'):
+                load_manifest(manifest)
+            loaded = load_manifest(manifest, 'recording-only')
+            audit = describe_manifest(loaded, 'recording-only')
+            self.assertEqual(audit['speakers'], 0)
+            self.assertEqual(audit['unknown_speaker_samples'], 3)
+            self.assertEqual(audit['unverified_reference_samples'], 3)
+            scores = summarize([{**row, 'prediction': row['text']} for row in loaded], 'prediction')
+            self.assertIsNone(scores['speaker_macro_cer'])
+            self.assertEqual(scores['per_speaker_cer'], {})
+            rows[2]['recording_id'] = rows[0]['recording_id']
+            save_manifest(manifest, rows)
+            with self.assertRaisesRegex(ValueError, 'leaks across splits'):
+                load_manifest(manifest, 'recording-only')
+
+    def test_unverified_task_prompt_requires_explicit_training_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, rows = fixture(Path(tmp))
+            for row in rows:
+                row['text_status'] = 'task_prompt_unverified'
+            save_manifest(manifest, rows)
+            with contextlib.redirect_stderr(io.StringIO()), patch('speech_training.pipeline.training_dependencies') as dependencies:
+                self.assertEqual(main(['train', '--manifest', str(manifest), '--output', str(Path(tmp)/'model')]), 2)
+            dependencies.assert_not_called()
+
     def test_validation_cli_does_not_load_training_dependencies(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest, _ = fixture(Path(tmp))
@@ -216,15 +247,46 @@ class SpeechCheckpointTests(unittest.TestCase):
             (adapted / 'yiqiao_model.json').write_text(json.dumps(metadata))
             args = types.SimpleNamespace(manifest=str(manifest), split_policy='personalized', baseline='small',
                                          adapted=str(adapted), output=str(folder / 'report.json'))
-            with patch.dict(sys.modules, {'faster_whisper': types.SimpleNamespace(WhisperModel=FakeModel)}):
+            with patch.dict(sys.modules, {'faster_whisper': types.SimpleNamespace(WhisperModel=FakeModel)}), patch('speech_service.runtime.decode_audio', return_value=[0.01] * 8000) as decode:
                 with contextlib.redirect_stdout(io.StringIO()):
                     report = evaluate(args)
+            decode.assert_called_once()
             self.assertEqual(len(calls), 2)
             self.assertEqual(calls[0][1:], calls[1][1:])
             self.assertEqual(calls[0][2]['language'], 'zh')
             self.assertFalse(calls[0][2]['vad_filter'])
             self.assertGreater(report['baseline']['cer'], report['adapted']['cer'])
             # No score is committed to the repo: fixture predictions only test orchestration.
+
+    def test_weak_reference_report_includes_audio_free_constant_predictor_control(self):
+        class FakeModel:
+            supported_languages = ['zh']
+            def __init__(self, *args, **kwargs):
+                pass
+            def transcribe(self, audio, **kwargs):
+                self_check = not isinstance(audio, (str, Path))
+                if not self_check:
+                    raise AssertionError('Pass decoded samples, not a PyAV-incompatible filename')
+                return iter([types.SimpleNamespace(text='一二三四五')]), None
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            manifest, rows = fixture(folder)
+            for row in rows:
+                row.update(text='一二三四五六七八九十', text_status='task_prompt_unverified', speaker_id=None, session_id=None)
+            save_manifest(manifest, rows)
+            loaded = load_manifest(manifest, 'recording-only')
+            adapted = folder / 'adapted'
+            adapted.mkdir()
+            (adapted / 'yiqiao_model.json').write_text(json.dumps({
+                **describe_manifest(loaded, 'recording-only'), 'language': 'zh', 'adapted': True, 'status': 'complete'}))
+            args = types.SimpleNamespace(manifest=str(manifest), split_policy='recording-only', baseline='base',
+                                         adapted=str(adapted), output=str(folder / 'comparison.json'))
+            with patch.dict(sys.modules, {'faster_whisper': types.SimpleNamespace(WhisperModel=FakeModel)}), patch('speech_service.runtime.decode_audio', return_value=[0.01] * 8000), contextlib.redirect_stdout(io.StringIO()):
+                report = evaluate(args)
+            self.assertEqual(report['status'], 'exploratory_task_prompt_comparison')
+            self.assertEqual(report['constant_task_text_control']['cer'], 0)
+            self.assertFalse(report['constant_task_text_control']['uses_audio'])
+            self.assertIsNone(report['adapted']['speaker_macro_cer'])
 
 
 if __name__ == '__main__':

@@ -68,6 +68,9 @@ def select_training_checkpoint(provenance, epoch, validation_cer):
 def train(args):
     rows = load_manifest(args.manifest, args.split_policy)
     audit = describe_manifest(rows, args.split_policy)
+    weak = audit['unverified_reference_samples'] > 0
+    if weak and not getattr(args, 'allow_weak_labels', False):
+        raise ValueError('Unverified task-prompt references require --allow-weak-labels; this is not gold-labelled ASR training.')
     if audit['dysarthric_training_samples'] == 0:
         raise ValueError('No real dysarthric training samples were labelled; cannot produce a dysarthria-adapted model.')
     if args.epochs < 1 or args.accumulation_steps < 1 or args.learning_rate <= 0:
@@ -117,6 +120,10 @@ def train(args):
     scaler = torch.cuda.amp.GradScaler(enabled=device == 'cuda')
     output.mkdir(parents=True, exist_ok=True)
     provenance = {**audit, 'base_model': args.base_model, 'language': 'zh', 'adapted': True,
+                  'reference_status': 'task_prompt_unverified' if weak else 'human_verified',
+                  'evaluation_scope': 'recording-only' if args.split_policy == 'recording-only' else args.split_policy,
+                  'deployment_ready': not weak and args.split_policy != 'recording-only',
+                  'intended_use': 'counting-task-experiment-only' if weak else 'Chinese ASR adaptation',
                   'status': 'in_progress', 'seed': args.seed, 'tune': args.tune,
                   'trainable_parameters': sum(parameter.numel() for parameter in trainable),
                   'optimizer_steps': 0, 'selected_best_optimizer_steps': 0,
@@ -166,7 +173,8 @@ def train(args):
         validation = summarize(predictions, 'prediction')
         provenance['history'].append({'epoch': epoch, 'train_loss': loss_total / len(order),
                                        'validation_cer': validation['cer']})
-        print('epoch={} train_loss={:.5f} validation_CER={:.4f}'.format(epoch, loss_total / len(order), validation['cer']), flush=True)
+        metric_name = 'unverified_task_prompt_CER' if weak else 'validation_CER'
+        print('epoch={} train_loss={:.5f} {}={:.4f}'.format(epoch, loss_total / len(order), metric_name, validation['cer']), flush=True)
         if select_training_checkpoint(provenance, epoch, validation['cer']):
             model.save_pretrained(output, safe_serialization=True)
             processor.save_pretrained(output)
@@ -245,8 +253,13 @@ def evaluate(args):
         from faster_whisper import WhisperModel
     except ImportError:
         raise ValueError('Install faster-whisper in the speech environment before evaluation') from None
+    from speech_service.runtime import decode_audio
     options = {'language': 'zh', 'task': 'transcribe', 'beam_size': 5, 'temperature': 0,
                'vad_filter': False, 'condition_on_previous_text': False, 'initial_prompt': None}
+    # Pass decoded arrays rather than filenames: faster-whisper 1.2.1 forwards
+    # a removed metadata_errors option to newer PyAV versions for file inputs.
+    # Decode each held-out recording once, identically for both models.
+    audio_inputs = {row['audio']: decode_audio(Path(row['audio']).read_bytes()) for row in samples}
     timing = {}
     for key, model_id in [('baseline', args.baseline), ('adapted', str(adapted))]:
         model = WhisperModel(model_id, device='cpu', compute_type='int8')
@@ -254,13 +267,17 @@ def evaluate(args):
             raise ValueError('Evaluation requires multilingual Whisper models')
         started = time.monotonic()
         for row in samples:
-            segments, _ = model.transcribe(row['audio'], **options)
+            segments, _ = model.transcribe(audio_inputs[row['audio']], **options)
             row[key] = ''.join(segment.text for segment in segments).strip()
             row[key + '_errors'] = character_errors(row['text'], row[key])
         timing[key] = time.monotonic() - started
         del model
     baseline, tuned = summarize(samples, 'baseline'), summarize(samples, 'adapted')
-    report = {'status': 'measured', 'test_samples': len(samples), 'decoding': options,
+    weak = any(row.get('text_status') == 'task_prompt_unverified' for row in samples)
+    report = {'status': 'exploratory_task_prompt_comparison' if weak else 'measured',
+              'reference_status': 'task_prompt_unverified' if weak else 'human_verified',
+              'evaluation_scope': args.split_policy,
+              'test_samples': len(samples), 'decoding': options,
               'baseline_model': args.baseline, 'adapted_model': str(adapted),
               'baseline': baseline, 'adapted': tuned,
               'cer_absolute_reduction': baseline['cer'] - tuned['cer'],
@@ -269,9 +286,35 @@ def evaluate(args):
               'evaluation_manifest': describe_manifest(rows, args.split_policy),
               'normalization': 'NFKC + casefold; remove spaces/punctuation except -+%',
               'samples': samples}
+    if weak:
+        from .csd import normalize_counting_numerals
+        report['limitations'] = [
+            'References are the assigned counting task, not verified actual utterances.',
+            'Numbers below measure task-prompt disagreement, not validated ASR accuracy.',
+            'Speaker/session identities are unknown; speaker independence cannot be claimed.',
+            'Repeated counting text cannot establish open-vocabulary, dialect or unfinished-speech performance.',
+        ]
+        # Raw CER is sensitive to "1" versus "一". Show the same predeclared
+        # formatting control on BOTH outputs so numeral rendering is not sold
+        # as an acoustic recognition improvement.
+        canonical = [{**row, 'text': normalize_counting_numerals(row['text']),
+                      'baseline': normalize_counting_numerals(row['baseline']),
+                      'adapted': normalize_counting_numerals(row['adapted'])} for row in samples]
+        report['counting_numeral_format_control'] = {
+            'normalization': 'Standalone Arabic integer tokens 1..10 mapped to 一..十 on both references and hypotheses; then standard CER.',
+            'baseline': summarize(canonical, 'baseline'), 'adapted': summarize(canonical, 'adapted')}
+        references = {row['text'] for row in samples}
+        if len(references) == 1:
+            # A model ignoring the waveform can achieve zero error on identical
+            # task-prompt labels. Preserve this negative control beside the scores.
+            constant = next(iter(references))
+            report['constant_task_text_control'] = summarize(
+                [{**row, 'constant': constant} for row in samples], 'constant')
+            report['constant_task_text_control']['uses_audio'] = False
     output = Path(args.output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     write_json(output, report)
-    print('Paired Chinese CER: baseline={:.4f}, adapted={:.4f}; {} reserved test utterances'.format(baseline['cer'], tuned['cer'], len(samples)), flush=True)
+    metric_name = 'Unverified task-prompt CER' if weak else 'Paired Chinese CER'
+    print('{}: baseline={:.4f}, adapted={:.4f}; {} reserved recordings'.format(metric_name, baseline['cer'], tuned['cer'], len(samples)), flush=True)
     print('Report: ' + str(output), flush=True)
     return report

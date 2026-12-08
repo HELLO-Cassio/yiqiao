@@ -65,6 +65,15 @@ class LocalModelTests(unittest.TestCase):
                 (adapted / 'yiqiao_model.json').write_text(json.dumps({'language': 'zh', 'adapted': True, 'status': status, 'optimizer_steps': steps}), encoding='utf-8')
                 self.assertFalse(runtime.model_ready(adapted, adapted=True))
 
+    def test_weak_counting_experiment_is_not_exposed_as_deployable_adapted_asr(self):
+        with tempfile.TemporaryDirectory() as folder:
+            adapted = write_model(Path(folder), adapted=True)
+            path = adapted / 'yiqiao_model.json'
+            metadata = json.loads(path.read_text(encoding='utf-8'))
+            metadata.update(deployment_ready=False, reference_status='task_prompt_unverified')
+            path.write_text(json.dumps(metadata), encoding='utf-8')
+            self.assertFalse(runtime.model_ready(adapted, adapted=True))
+
     def test_loaded_english_only_model_is_refused_even_with_chinese_parameter(self):
         with tempfile.TemporaryDirectory() as folder:
             base = write_model(Path(folder))

@@ -58,6 +58,8 @@ def model_ready(path, adapted=False):
             metadata = json.loads((path / 'yiqiao_model.json').read_text(encoding='utf-8'))
             if not isinstance(metadata, dict) or metadata.get('language') != 'zh' or metadata.get('adapted') is not True:
                 return False
+            if metadata.get('deployment_ready') is False:
+                return False
             steps = metadata.get('optimizer_steps')
             if metadata.get('status') != 'complete' or type(steps) is not int or steps <= 0:
                 return False
