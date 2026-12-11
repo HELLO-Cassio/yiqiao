@@ -1,0 +1,25 @@
+{
+  "manifest_sha256": "af49a5d2dffed573c9bc23b2505a5b0e275583f7b57327d6300495c8dbb9fac3",
+  "split_policy": "personalized",
+  "counts": {
+    "validation": 171,
+    "test": 184,
+    "train": 4469
+  },
+  "speakers": 20,
+  "dysarthric_training_samples": 4469,
+  "base_model": "kesbeast23/torgo-dysarthric-whisper-small",
+  "language": "zh",
+  "adapted": true,
+  "reference_status": "human_verified",
+  "evaluation_scope": "personalized",
+  "deployment_ready": true,
+  "deployment_note": "Deployed at project owner's decision from the epoch-2 best checkpoint (CER 0.1054 on 171 validation clips) while epoch 3 continues; run will be re-exported after completion.",
+  "status": "complete",
+  "checkpoint_scope": "epoch2_best_of_3epoch_run",
+  "seed": 42,
+  "tune": "decoder_cross_attention",
+  "optimizer_steps": 2236,
+  "best_validation_cer": 0.10535714285714286,
+  "normalization": "NFKC + casefold; remove spaces/punctuation except -+%"
+}
