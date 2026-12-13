@@ -78,7 +78,7 @@ def train(args):
     if args.base_model.lower().endswith('.en'):
         raise ValueError('Use multilingual Whisper, not an English-only .en model')
     output = Path(args.output).resolve()
-    if output.exists() and any(output.iterdir()):
+    if output.exists() and any(p.name != 'ckpt_last' for p in output.iterdir()):
         raise ValueError('Training output directory must be empty; existing checkpoints are never overwritten')
     np, sf, soxr, torch, Model, Processor = training_dependencies()
     device = 'cuda' if args.device == 'auto' and torch.cuda.is_available() else args.device
@@ -93,8 +93,12 @@ def train(args):
         torch.cuda.manual_seed_all(args.seed)
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
-    processor = Processor.from_pretrained(args.base_model, language='zh', task='transcribe')
-    model = Model.from_pretrained(args.base_model)
+    resume_path = output / 'ckpt_last'
+    resume_info = resume_path / 'resume.json'
+    resume_state = json.loads(resume_info.read_text(encoding='utf-8')) if resume_info.is_file() else None
+    load_from = resume_path if resume_state else args.base_model
+    processor = Processor.from_pretrained(load_from, language='zh', task='transcribe')
+    model = Model.from_pretrained(load_from)
     require_multilingual(processor.tokenizer, model.config)
     model.config.forced_decoder_ids = None
     model.generation_config.forced_decoder_ids = None
@@ -118,6 +122,12 @@ def train(args):
     model.to(device)
     optimizer = torch.optim.AdamW(trainable, lr=args.learning_rate)
     scaler = torch.cuda.amp.GradScaler(enabled=device == 'cuda')
+    if resume_state:
+        optimizer.load_state_dict(torch.load(resume_path / 'optimizer.pt', map_location=device))
+    if resume_state:
+        optimizer.load_state_dict(torch.load(resume_path / 'optimizer.pt', map_location=device))
+    if resume_state:
+        optimizer.load_state_dict(torch.load(resume_path / 'optimizer.pt', map_location=device))
     output.mkdir(parents=True, exist_ok=True)
     provenance = {**audit, 'base_model': args.base_model, 'language': 'zh', 'adapted': True,
                   'reference_status': 'task_prompt_unverified' if weak else 'human_verified',
@@ -131,12 +141,18 @@ def train(args):
                   'normalization': 'NFKC + casefold; remove spaces/punctuation except -+%',
                   'created_utc': datetime.now(timezone.utc).isoformat()}
     for epoch in range(1, args.epochs + 1):
+        if resume_state and epoch < resume_state['epoch']:
+            continue
         model.train()
         order = list(training_rows)
         random.shuffle(order)
+        start_index = resume_state['index'] if (resume_state and epoch == resume_state['epoch']) else 0
         optimizer.zero_grad(set_to_none=True)
         loss_total = 0.0
+        counted = 0
         for index, row in enumerate(order):
+            if index < start_index:
+                continue
             audio = read_audio(row['audio'], sf, soxr)
             features = processor.feature_extractor(audio, sampling_rate=16000, return_tensors='pt').input_features.to(device)
             labels = processor.tokenizer(row['text'], return_tensors='pt').input_ids.to(device)
@@ -159,6 +175,19 @@ def train(args):
                 optimizer.zero_grad(set_to_none=True)
                 if scaler.get_scale() >= previous_scale:
                     provenance['optimizer_steps'] += 1
+                    if provenance['optimizer_steps'] % 100 == 0:
+                        print('step={} running_loss={:.4f} ({}/{})'.format(
+                            provenance['optimizer_steps'], loss_total / (index + 1), index + 1, len(order)), flush=True)
+                    if provenance['optimizer_steps'] % 500 == 0:
+                        model.save_pretrained(resume_path, safe_serialization=True)
+                        processor.save_pretrained(resume_path)
+                        torch.save(optimizer.state_dict(), resume_path / 'optimizer.pt')
+                        write_json(resume_path / 'resume.json', {'epoch': epoch, 'index': index + 1, 'optimizer_steps': provenance['optimizer_steps']})
+                    if provenance['optimizer_steps'] % 500 == 0:
+                        model.save_pretrained(resume_path, safe_serialization=True)
+                        processor.save_pretrained(resume_path)
+                        torch.save(optimizer.state_dict(), resume_path / 'optimizer.pt')
+                        write_json(resume_path / 'resume.json', {'epoch': epoch, 'index': index + 1, 'optimizer_steps': provenance['optimizer_steps']})
         model.eval()
         predictions = []
         with torch.inference_mode():
